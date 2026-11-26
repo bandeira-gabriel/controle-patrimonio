@@ -1,0 +1,49 @@
+#BLOCO 1: Imports
+import json 
+from django.http import JsonResponse    
+from django.shortcuts import render, get_object_or_404  
+from django.contrib.auth.decorators import login_required
+from .models import Equipamento 
+
+#BLOCO 2: Abre o seu index.html
+@login_required
+def pagina_teste(request):
+    return render(request, 'index.html')
+
+#BLOCO 3: Ler (GET) e Criar (POST)
+@login_required
+def equipamentos_api(request):
+    if request.method == 'GET':
+        itens = Equipamento.objects.all().values(
+            'id', 'pat', 'descricao', 'setor', 'status'
+        )
+        return JsonResponse(list(itens), safe=False)
+
+    if request.method == 'POST':
+        try:
+            dados = json.loads(request.body)
+            novo = Equipamento.objects.create(
+                pat=dados['pat'],
+                descricao=dados['descricao'],
+                setor=dados['setor'],
+                cadastrado_por=request.user
+            )
+            return JsonResponse({'id': novo.id, 'mensagem': 'Criado!'}, status=201)
+        except Exception as erro:
+            return JsonResponse({'erro': str(erro)}, status=400)
+
+#BLOCO 4: Atualizar (PUT) e Apagar (DELETE)
+@login_required
+def equipamento_detalhe(request, id):
+    item = get_object_or_404(Equipamento, id=id)
+
+    if request.method == 'PUT':
+        dados = json.loads(request.body)
+        item.status = dados.get('status', item.status)
+        item.save()
+        return JsonResponse({'mensagem': 'Atualizado!'})
+
+    if request.method == 'DELETE':
+        item.delete()
+        return JsonResponse({'mensagem': 'Excluído!'})
+

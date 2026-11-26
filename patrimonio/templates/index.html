@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Laboratório CRUD - Django</title>
+    <style>
+        body { font-family: sans-serif; max-width: 700px; margin: 30px auto; }
+        input, select, button { padding: 8px; margin: 4px 0; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    </style>
+</head>
+<body>
+    <form action="/logout/" method="post" style="text-align: right;">
+        {% csrf_token %}
+        <button type="submit">Sair</button>
+    </form>
+    <h2>Cadastro de Equipamento (Create)</h2>
+    <input type="text" id="pat" placeholder="PAT (ex: 009988)">
+    <input type="text" id="descricao" placeholder="Descrição (ex: Monitor Dell)">
+    <input type="text" id="setor" placeholder="Setor (ex: TI)">
+    <button onclick="criar()">Salvar</button>
+
+    <h2>Lista no Banco (Read / Update / Delete)</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>PAT</th>
+                <th>Descrição</th>
+                <th>Setor</th>
+                <th>Status</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="tabela"></tbody>
+    </table>
+
+    <script>
+        const API = '/api/equipamentos/';
+        const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        // READ (GET)
+        async function carregar() {
+            const resp = await fetch(API);
+            const lista = await resp.json();
+            const tbody = document.getElementById('tabela');
+            tbody.innerHTML = '';
+
+            lista.forEach(item => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${item.pat}</td>
+                        <td>${item.descricao}</td>
+                        <td>${item.setor}</td>
+                      <td>${item.status}</td>
+                        <td>
+                            <button onclick="mudarStatus(${item.id})">Marcar Em Uso</button>
+                            <button onclick="apagar(${item.id})">Excluir</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // CREATE (POST)
+        async function criar() {
+            const dados = {
+                pat: document.getElementById('pat').value,
+                descricao: document.getElementById('descricao').value,
+                setor: document.getElementById('setor').value
+            };
+            const resp = await fetch(API, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF
+                 },
+                body: JSON.stringify(dados)
+            });
+            const resultado = await resp.json();
+            if (!resp.ok) alert('Erro: ' + resultado.erro);
+            carregar();
+        }
+
+        // UPDATE (PUT)
+        async function mudarStatus(id) {
+            await fetch(API + id + '/', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json',
+                    'X-CSRFToken': CSRF
+                },
+                body: JSON.stringify({ status: 'em_uso' })
+            });
+            carregar();
+        }
+
+        // DELETE (DELETE)
+        async function apagar(id) {
+            await fetch(API + id + '/', { method: 'DELETE',
+                headers: {
+                    'X-CSRFToken': CSRF
+    }
+             });
+            carregar();
+        }
+
+        carregar();
+    </script>
+</body>
+</html>
