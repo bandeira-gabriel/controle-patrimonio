@@ -22,6 +22,8 @@
     <button onclick="criar()">Salvar</button>
 
     <h2>Lista no Banco (Read / Update / Delete)</h2>
+    <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, descrição, setor ou usuário..." style="width: 100%; padding: 8px; margin-bottom: 12px; box-sizing: border-box;">
+    
     <table>
         <thead>
             <tr>
@@ -29,6 +31,7 @@
                 <th>Descrição</th>
                 <th>Setor</th>
                 <th>Status</th>
+                <th>Cadastrado por</th>
                 <th>Ações</th>
             </tr>
         </thead>
@@ -52,9 +55,15 @@
                         <td>${item.pat}</td>
                         <td>${item.descricao}</td>
                         <td>${item.setor}</td>
-                      <td>${item.status}</td>
                         <td>
-                            <button onclick="mudarStatus(${item.id})">Marcar Em Uso</button>
+                            <select onchange="mudarStatus(${item.id}, this.value)">
+                                <option value="disponivel" ${item.status === 'disponivel' ? 'selected' : ''}>Disponível</option>
+                                <option value="em_uso" ${item.status === 'em_uso' ? 'selected' : ''}>Em uso</option>
+                                <option value="manutencao" ${item.status === 'manutencao' ? 'selected' : ''}>Manutenção</option>
+                            </select>
+                        </td>
+                        <td>${item.cadastrado_por__username || '-'}</td>
+                        <td>
                             <button onclick="apagar(${item.id})">Excluir</button>
                         </td>
                     </tr>
@@ -82,13 +91,13 @@
         }
 
         // UPDATE (PUT)
-        async function mudarStatus(id) {
+        async function mudarStatus(id, novoStatus) {
             await fetch(API + id + '/', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json',
                     'X-CSRFToken': CSRF
                 },
-                body: JSON.stringify({ status: 'em_uso' })
+                body: JSON.stringify({ status: novoStatus })
             });
             carregar();
         }
@@ -102,7 +111,15 @@
              });
             carregar();
         }
+        function filtrar() {
+            const termo = document.getElementById('busca').value.toLowerCase();
+            const linhas = document.querySelectorAll('#tabela tr');
 
+            linhas.forEach(linha => {
+            const texto = linha.innerText.toLowerCase();
+            linha.style.display = texto.includes(termo) ? '' : 'none';
+        });
+    }
         carregar();
     </script>
 </body>

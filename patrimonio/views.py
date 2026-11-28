@@ -15,7 +15,7 @@ def pagina_teste(request):
 def equipamentos_api(request):
     if request.method == 'GET':
         itens = Equipamento.objects.all().values(
-            'id', 'pat', 'descricao', 'setor', 'status'
+            'id', 'pat', 'descricao', 'setor', 'status', 'cadastrado_por__username'
         )
         return JsonResponse(list(itens), safe=False)
 
@@ -40,6 +40,7 @@ def equipamento_detalhe(request, id):
     if request.method == 'PUT':
         dados = json.loads(request.body)
         item.status = dados.get('status', item.status)
+        item.setor = dados.get('setor', item.setor)
         item.save()
         return JsonResponse({'mensagem': 'Atualizado!'})
 
