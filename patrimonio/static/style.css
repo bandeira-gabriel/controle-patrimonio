@@ -1,0 +1,58 @@
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;     
+}
+
+body { 
+    max-width: 960px;
+    margin: 30px auto;
+    padding: 0 16px;
+    background-color: #ffffff;
+    color: #111111;
+}
+
+h2 {
+    font-size: 18px;
+    margin-top: 28px;
+    border-bottom: 1px solid #cccccc;
+    padding-bottom: 6px;
+}
+
+imput, select, button {
+    padding: 8px 10px;
+    border: 1px solid #999999;
+    border-radius: 3px;
+    font-size: 14px;
+    background-color: #ffffff;
+    color: #111111;
+}
+
+button {
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    background-color: #f0f0f0;
+}
+
+#busca {
+    width: 100%;
+    margin-bottom: 14px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    border: 1px solid #cccccc;
+    padding: 10px;
+    text-align: left;
+    font-size: 14px;
+}
+
+th {
+    background-color: #f5f5f5;
+}
