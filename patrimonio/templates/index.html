@@ -1,17 +1,25 @@
-{% load static %}
 <!DOCTYPE html>
+{% load static %}
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <title>Controle de Patrimônio</title>
     <link rel="stylesheet" href="{% static 'style.css' %}">
-</head>
+</head>     
 <body>
     {% csrf_token %}
     <form action="/logout/" method="post" style="text-align: right;">
         {% csrf_token %}
         <button type="submit">Sair</button>
     </form>
+
+    <div id="resumo">
+        <div class="card">Total: <strong id="qtd-total">0</strong></div>
+        <div class="card">Disponíveis: <strong id="qtd-disponivel">0</strong></div>
+        <div class="card">Em uso: <strong id="qtd-uso">0</strong></div>
+        <div class="card">Manutenção: <strong id="qtd-manutencao">0</strong></div>
+    </div>
+
     <h2>Cadastro de Equipamento (Create)</h2>
     <input type="text" id="pat" placeholder="PAT (ex: 009988)">
     <input type="text" id="descricao" placeholder="Descrição (ex: Monitor Dell)">

@@ -2,13 +2,22 @@ const API = '/api/equipamentos/';
         const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
         // READ (GET)
-        async function carregar() {
-            const resp = await fetch(API);
-            const lista = await resp.json();
-            const tbody = document.getElementById('tabela');
-            tbody.innerHTML = '';
+    async function carregar() {
+        const resp = await fetch(API);
+        const lista = await resp.json();
+
+        const tbody = document.getElementById('tabela');
+        tbody.innerHTML = '';
+
+            let disp = 0;
+            let uso = 0;
+            let manut = 0;
 
             lista.forEach(item => {
+                if (item.status === 'disponivel') disp++;
+                else if (item.status === 'em_uso') uso++;
+                else if (item.status === 'manutencao') manut++;
+
                 tbody.innerHTML += `
                     <tr>
                         <td>${item.pat}</td>
@@ -28,6 +37,12 @@ const API = '/api/equipamentos/';
                     </tr>
                 `;
             });
+            
+            document.getElementById('qtd-total').innerText = lista.length;
+            document.getElementById('qtd-disponivel').innerText = disp;
+            document.getElementById('qtd-uso').innerText = uso;
+            document.getElementById('qtd-manutencao').innerText = manut;
+            
         }
 
         // CREATE (POST)
