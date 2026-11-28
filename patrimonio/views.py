@@ -38,13 +38,17 @@ def equipamento_detalhe(request, id):
     item = get_object_or_404(Equipamento, id=id)
 
     if request.method == 'PUT':
-        dados = json.loads(request.body)
-        item.status = dados.get('status', item.status)
-        item.setor = dados.get('setor', item.setor)
-        item.save()
-        return JsonResponse({'mensagem': 'Atualizado!'})
+        try:
+            dados = json.loads(request.body)
+            item.pat = dados.get('pat', item.pat)
+            item.descricao = dados.get('descricao', item.descricao)
+            item.setor = dados.get('setor', item.setor)
+            item.status = dados.get('status', item.status)
+            item.save()
+            return JsonResponse({'mensagem': 'Atualizado!'})
+        except Exception as erro:
+            return JsonResponse({'erro': str(erro)}, status=400)
 
     if request.method == 'DELETE':
         item.delete()
         return JsonResponse({'mensagem': 'Excluído!'})
-

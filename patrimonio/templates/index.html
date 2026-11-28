@@ -20,11 +20,13 @@
         <div class="card">Manutenção: <strong id="qtd-manutencao">0</strong></div>
     </div>
 
-    <h2>Cadastro de Equipamento (Create)</h2>
+    <h2 id="titulo-form">Cadastro de Equipamento</h2>
     <input type="text" id="pat" placeholder="PAT (ex: 009988)">
     <input type="text" id="descricao" placeholder="Descrição (ex: Monitor Dell)">
     <input type="text" id="setor" placeholder="Setor (ex: TI)">
-    <button onclick="criar()">Salvar</button>
+
+    <button id="btn-salvar" onclick="salvar()">Cadastrar</button>
+    <button id="btn-cancelar" onclick="cancelarEdicao()" style="display: none;">Cancelar</button>
 
     <h2>Lista no Banco (Read / Update / Delete)</h2>
     <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, descrição, setor ou usuário..." style="width: 100%; padding: 8px; margin-bottom: 12px; box-sizing: border-box;">

@@ -1,6 +1,34 @@
 const API = '/api/equipamentos/';
         const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
+        let idEmEdicao = null;
+
+        function prepararEdicao(id, pat, descricao, setor) {
+            idEmEdicao = id;
+
+            document.getElementById('pat').value = pat;
+            document.getElementById('descricao').value = descricao;
+            document.getElementById('setor').value = setor;
+
+            document.getElementById('titulo-form').innerText = 'Editando Equipamento';
+            document.getElementById('btn-salvar').innerText = 'Salvar Alteração';
+            document.getElementById('btn-cancelar').style.display = 'inline-block';
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelarEdicao() {
+            idEmEdicao = null;
+
+            document.getElementById('pat').value = '';
+            document.getElementById('descricao').value = '';
+            document.getElementById('setor').value = '';
+
+            document.getElementById('titulo-form').innerText = 'Cadastro de Equipamento';
+            document.getElementById('btn-salvar').innerText = 'Cadastrar';
+            document.getElementById('btn-cancelar').style.display = 'none';
+        }
+
         // READ (GET)
     async function carregar() {
         const resp = await fetch(API);
@@ -33,11 +61,12 @@ const API = '/api/equipamentos/';
                         <td>${item.cadastrado_por__username || '-'}</td>
                         <td>
                             <button onclick="apagar(${item.id})">Excluir</button>
+                            <button onclick="prepararEdicao(${item.id}, '${item.pat}', '${item.descricao}', '${item.setor}')">Editar</button>
                         </td>
                     </tr>
                 `;
             });
-            
+
             document.getElementById('qtd-total').innerText = lista.length;
             document.getElementById('qtd-disponivel').innerText = disp;
             document.getElementById('qtd-uso').innerText = uso;
@@ -45,23 +74,33 @@ const API = '/api/equipamentos/';
             
         }
 
-        // CREATE (POST)
-        async function criar() {
+       // CREATE (POST) e UPDATE COMPLETO (PUT)
+        async function salvar() {
             const dados = {
                 pat: document.getElementById('pat').value,
                 descricao: document.getElementById('descricao').value,
                 setor: document.getElementById('setor').value
             };
-            const resp = await fetch(API, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json',
+
+            const url = idEmEdicao === null ? API : API + idEmEdicao + '/';
+            const metodo = idEmEdicao === null ? 'POST' : 'PUT';
+
+            const resp = await fetch(url, {
+                method: metodo,
+                headers: {
+                    'Content-Type': 'application/json',
                     'X-CSRFToken': CSRF
-                 },
+                },
                 body: JSON.stringify(dados)
             });
-            const resultado = await resp.json();
-            if (!resp.ok) alert('Erro: ' + resultado.erro);
-            carregar();
+
+            if (resp.ok) {
+                cancelarEdicao();
+                carregar();
+            } else {
+                const resultado = await resp.json();
+                alert('Erro: ' + resultado.erro);
+            }
         }
 
         // UPDATE (PUT)
