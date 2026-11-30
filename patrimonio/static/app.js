@@ -60,7 +60,7 @@ const API = '/api/equipamentos/';
                         </td>
                         <td>${item.cadastrado_por__username || '-'}</td>
                         <td>
-                          <button onclick="apagar(${item.id}, '${item.pat}')">Excluir</button>
+                            <button onclick="apagar(${item.id}, '${item.pat}')">Excluir</button>
                             <button onclick="prepararEdicao(${item.id}, '${item.pat}', '${item.descricao}', '${item.setor}')">Editar</button>
                         </td>
                     </tr>
