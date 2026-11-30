@@ -48,7 +48,7 @@ const API = '/api/equipamentos/';
 
                 tbody.innerHTML += `
                     <tr data-status="${item.status}">
-                         <td>${item.pat}</td>
+                        <td>${item.pat}</td>
                         <td>${item.descricao}</td>
                         <td>${item.setor}</td>
                         <td>
@@ -60,7 +60,7 @@ const API = '/api/equipamentos/';
                         </td>
                         <td>${item.cadastrado_por__username || '-'}</td>
                         <td>
-                            <button onclick="apagar(${item.id})">Excluir</button>
+                          <button onclick="apagar(${item.id}, '${item.pat}')">Excluir</button>
                             <button onclick="prepararEdicao(${item.id}, '${item.pat}', '${item.descricao}', '${item.setor}')">Editar</button>
                         </td>
                     </tr>
@@ -117,13 +117,18 @@ const API = '/api/equipamentos/';
             carregar();
         }
 
-        // DELETE (DELETE)
-        async function apagar(id) {
-            await fetch(API + id + '/', { method: 'DELETE',
+        // DELETE (DELETE) com confirmação
+        async function apagar(id, pat) {
+            if (!confirm(`Tem certeza que deseja excluir o equipamento PAT ${pat}?`)) {
+                return;
+            }
+
+            await fetch(API + id + '/', {
+                method: 'DELETE',
                 headers: {
                     'X-CSRFToken': CSRF
-    }
-             });
+                }
+            });
             carregar();
         }
         function filtrar() {

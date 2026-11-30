@@ -2,3 +2,5 @@ venv/
 __pycache__/
 *.pyc
 db.sqlite3
+comandos_git.txt
+atalhos_vscode_django.txt
