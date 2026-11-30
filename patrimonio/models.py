@@ -11,6 +11,7 @@ class Equipamento(models.Model):
     pat = models.CharField("Número PAT", max_length=30, unique=True)
     descricao = models.CharField("Descrição", max_length=120)
     setor = models.CharField("Setor / Unidade", max_length=80)
+    chamado = models.CharField(max_length=50, blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_OPCOES, default='estoque')
     cadastrado_por = models.ForeignKey(User, on_delete=models.PROTECT)
     criado_em = models.DateTimeField(auto_now_add=True)

@@ -14,20 +14,22 @@ def pagina_teste(request):
 @login_required
 def equipamentos_api(request):
     if request.method == 'GET':
-        itens = Equipamento.objects.all().values(
-            'id', 'pat', 'descricao', 'setor', 'status', 'cadastrado_por__username'
-        )
+        itens = equipamentos = list(Equipamento.objects.values(
+    'id', 'pat', 'descricao', 'setor', 'chamado', 'status', 'cadastrado_por__username'
+))
         return JsonResponse(list(itens), safe=False)
 
     if request.method == 'POST':
         try:
             dados = json.loads(request.body)
             novo = Equipamento.objects.create(
-                pat=dados['pat'],
-                descricao=dados['descricao'],
-                setor=dados['setor'],
-                cadastrado_por=request.user
-            )
+                        pat=dados['pat'].strip(),
+                        descricao=dados['descricao'].strip(),
+                        setor=dados['setor'].strip(),
+                        chamado=dados.get('chamado', '').strip(),
+                        cadastrado_por=request.user                    
+                   )
+                   
             return JsonResponse({'id': novo.id, 'mensagem': 'Criado!'}, status=201)
         except Exception as erro:
             return JsonResponse({'erro': str(erro)}, status=400)
@@ -43,6 +45,7 @@ def equipamento_detalhe(request, id):
             item.pat = dados.get('pat', item.pat)
             item.descricao = dados.get('descricao', item.descricao)
             item.setor = dados.get('setor', item.setor)
+            item.chamado = dados.get('chamado', item.chamado)
             item.status = dados.get('status', item.status)
             item.save()
             return JsonResponse({'mensagem': 'Atualizado!'})

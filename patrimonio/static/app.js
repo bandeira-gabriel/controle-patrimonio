@@ -3,12 +3,13 @@ const API = '/api/equipamentos/';
 
         let idEmEdicao = null;
 
-        function prepararEdicao(id, pat, descricao, setor) {
+function prepararEdicao(id, pat, descricao, setor, chamado) {
             idEmEdicao = id;
 
             document.getElementById('pat').value = pat;
             document.getElementById('descricao').value = descricao;
             document.getElementById('setor').value = setor;
+            document.getElementById('chamado').value = chamado || '';
 
             document.getElementById('titulo-form').innerText = 'Editando Equipamento';
             document.getElementById('btn-salvar').innerText = 'Salvar Alteração';
@@ -23,6 +24,7 @@ const API = '/api/equipamentos/';
             document.getElementById('pat').value = '';
             document.getElementById('descricao').value = '';
             document.getElementById('setor').value = '';
+            document.getElementById('chamado').value = '';
 
             document.getElementById('titulo-form').innerText = 'Cadastro de Equipamento';
             document.getElementById('btn-salvar').innerText = 'Cadastrar';
@@ -51,6 +53,7 @@ const API = '/api/equipamentos/';
                         <td>${item.pat}</td>
                         <td>${item.descricao}</td>
                         <td>${item.setor}</td>
+                        <td>${item.chamado || '-'}</td>
                         <td>
                             <select onchange="mudarStatus(${item.id}, this.value)">
                                 <option value="disponivel" ${item.status === 'disponivel' ? 'selected' : ''}>Disponível</option>
@@ -61,7 +64,7 @@ const API = '/api/equipamentos/';
                         <td>${item.cadastrado_por__username || '-'}</td>
                         <td>
                             <button onclick="apagar(${item.id}, '${item.pat}')">Excluir</button>
-                            <button onclick="prepararEdicao(${item.id}, '${item.pat}', '${item.descricao}', '${item.setor}')">Editar</button>
+                            <button onclick="prepararEdicao(${item.id}, '${item.pat}', '${item.descricao}', '${item.setor}', '${item.chamado || ''}')">Editar</button>
                         </td>
                     </tr>
                 `;
@@ -78,10 +81,11 @@ const API = '/api/equipamentos/';
 
        // CREATE (POST) e UPDATE COMPLETO (PUT)
         async function salvar() {
-            const dados = {
+           const dados = {
                 pat: document.getElementById('pat').value,
                 descricao: document.getElementById('descricao').value,
-                setor: document.getElementById('setor').value
+                setor: document.getElementById('setor').value,
+                chamado: document.getElementById('chamado').value
             };
 
             const url = idEmEdicao === null ? API : API + idEmEdicao + '/';
