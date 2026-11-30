@@ -29,8 +29,16 @@
     <button id="btn-cancelar" onclick="cancelarEdicao()" style="display: none;">Cancelar</button>
 
     <h2>Lista no Banco (Read / Update / Delete)</h2>
-    <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, descrição, setor ou usuário..." style="width: 100%; padding: 8px; margin-bottom: 12px; box-sizing: border-box;">
-    
+        <div class="filtros">
+            <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, descrição, setor ou usuário...">
+            <select id="filtro-status" onchange="filtrar()">
+                <option value="">Todos os status</option>
+                <option value="disponivel">Disponível</option>
+                <option value="em_uso">Em uso</option>
+                <option value="manutencao">Manutenção</option>
+            </select>
+        </div>    
+        
     <table>
         <thead>
             <tr>

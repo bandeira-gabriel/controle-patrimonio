@@ -69,4 +69,19 @@ th {
     padding: 12px;
     background-color: #f9f9f9;
     font-size: 14px;
+
+.filtros {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.filtros input {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.filtros select {
+    width: 200px;
+}
 }

@@ -47,8 +47,8 @@ const API = '/api/equipamentos/';
                 else if (item.status === 'manutencao') manut++;
 
                 tbody.innerHTML += `
-                    <tr>
-                        <td>${item.pat}</td>
+                    <tr data-status="${item.status}">
+                         <td>${item.pat}</td>
                         <td>${item.descricao}</td>
                         <td>${item.setor}</td>
                         <td>
@@ -71,6 +71,8 @@ const API = '/api/equipamentos/';
             document.getElementById('qtd-disponivel').innerText = disp;
             document.getElementById('qtd-uso').innerText = uso;
             document.getElementById('qtd-manutencao').innerText = manut;
+
+            filtrar();
             
         }
 
@@ -126,11 +128,17 @@ const API = '/api/equipamentos/';
         }
         function filtrar() {
             const termo = document.getElementById('busca').value.toLowerCase();
+            const statusEscolhido = document.getElementById('filtro-status').value;
             const linhas = document.querySelectorAll('#tabela tr');
 
             linhas.forEach(linha => {
-            const texto = linha.innerText.toLowerCase();
-            linha.style.display = texto.includes(termo) ? '' : 'none';
-        });
-    }
+                const texto = linha.innerText.toLowerCase();
+                const statusLinha = linha.dataset.status;
+
+                const bateTexto = texto.includes(termo);
+                const bateStatus = statusEscolhido === '' || statusLinha === statusEscolhido;
+
+                linha.style.display = (bateTexto && bateStatus) ? '' : 'none';
+            });
+        }
         carregar();
