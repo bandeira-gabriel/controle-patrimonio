@@ -1,45 +1,47 @@
-#BLOCO 1: Imports
-import json 
-from django.http import JsonResponse, HttpResponse    
-from django.shortcuts import render, get_object_or_404  
-from django.contrib.auth.decorators import login_required
-from .models import Equipamento
+# BLOCO 1: Imports
+import json
 from datetime import datetime
+from django.http import JsonResponse, HttpResponse
+from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from fpdf import FPDF
+from .models import Equipamento
 
-#BLOCO 2: Abre o seu index.html
+
+# BLOCO 2: Abre o seu index.html
 @login_required
 def pagina_teste(request):
     return render(request, 'index.html')
 
-#BLOCO 3: Ler (GET) e Criar (POST)
+
+# BLOCO 3: Ler (GET) e Criar (POST)
 @login_required
 def equipamentos_api(request):
     if request.method == 'GET':
-        itens = equipamentos = list(Equipamento.objects.values(
-    'id', 'pat', 'descricao', 'setor', 'chamado', 'status', 'cadastrado_por__username'
-))
-        return JsonResponse(list(itens), safe=False)
+        equipamentos = list(Equipamento.objects.values(
+            'id', 'pat', 'descricao', 'setor', 'chamado', 'status', 'cadastrado_por__username'
+        ))
+        return JsonResponse(equipamentos, safe=False)
 
     if request.method == 'POST':
         try:
             dados = json.loads(request.body)
             novo = Equipamento.objects.create(
-                        pat=dados['pat'].strip(),
-                        descricao=dados['descricao'].strip(),
-                        setor=dados['setor'].strip(),
-                        chamado=dados.get('chamado', '').strip(),
-                        cadastrado_por=request.user                    
-                   )
-                   
+                pat=dados['pat'].strip(),
+                descricao=dados['descricao'].strip(),
+                setor=dados['setor'].strip(),
+                chamado=dados.get('chamado', '').strip(),
+                cadastrado_por=request.user
+            )
             return JsonResponse({'id': novo.id, 'mensagem': 'Criado!'}, status=201)
         except Exception as erro:
             return JsonResponse({'erro': str(erro)}, status=400)
 
-#BLOCO 4: Atualizar (PUT) e Apagar (DELETE)
+
+# BLOCO 4: Atualizar (PUT) e Apagar (DELETE)
 @login_required
 def equipamento_detalhe(request, id):
     item = get_object_or_404(Equipamento, id=id)
@@ -61,6 +63,8 @@ def equipamento_detalhe(request, id):
         item.delete()
         return JsonResponse({'mensagem': 'Excluído!'})
 
+
+# BLOCO 5: Backup e Restauração em JSON
 @login_required
 def exportar_backup(request):
     equipamentos = list(Equipamento.objects.values(
@@ -103,7 +107,10 @@ def importar_backup(request):
     except Exception as erro:
         return JsonResponse({'erro': f'Falha ao ler o backup: {str(erro)}'}, status=400)
 
-    STATUS_NOMES = {
+
+# BLOCO 6: Relatórios em Excel e PDF com Filtros
+STATUS_NOMES = {
+    'estoque': 'Estoque',
     'disponivel': 'Disponível',
     'em_uso': 'Em uso',
     'manutencao': 'Manutenção',
@@ -215,45 +222,3 @@ def exportar_pdf(request):
     resposta = HttpResponse(bytes(pdf.output()), content_type='application/pdf')
     resposta['Content-Disposition'] = 'attachment; filename="relatorio_patrimonio.pdf"'
     return resposta
-
-
-@login_required
-def exportar_pdf(request):
-    equipamentos = _filtrar_equipamentos(request)
-
-    pdf = FPDF(orientation='L', unit='mm', format='A4')
-    pdf.set_auto_page_break(auto=True, margin=15)
-    pdf.add_page()
-
-    data_emissao = datetime.now().strftime('%d/%m/%Y %H:%M')
-    pdf.set_font('Helvetica', 'B', 14)
-    pdf.cell(0, 8, 'Relatório de Controle de Patrimônio', new_x='LMARGIN', new_y='NEXT')
-
-    pdf.set_font('Helvetica', '', 9)
-    pdf.cell(0, 6, f'Emitido em: {data_emissao} | Total de registros: {equipamentos.count()}', new_x='LMARGIN', new_y='NEXT')
-    pdf.ln(4)
-
-    pdf.set_font('Helvetica', '', 9)
-    with pdf.table(
-        col_widths=(30, 85, 45, 37, 40, 40),
-        text_align=('LEFT', 'LEFT', 'LEFT', 'LEFT', 'CENTER', 'LEFT'),
-        borders_layout='HORIZONTAL_LINES',
-    ) as tabela:
-        linha_topo = tabela.row()
-        for titulo in ['PAT', 'Descrição', 'Setor', 'Nº do Chamado', 'Status', 'Cadastrado por']:
-            linha_topo.cell(titulo)
-
-        for eq in equipamentos:
-            linha = tabela.row()
-            linha.cell(eq.pat)
-            linha.cell(eq.descricao)
-            linha.cell(eq.setor)
-            linha.cell(eq.chamado or '-')
-            linha.cell(STATUS_NOMES.get(eq.status, eq.status))
-            linha.cell(eq.cadastrado_por.username if eq.cadastrado_por else '-')
-
-    resposta = HttpResponse(bytes(pdf.output()), content_type='application/pdf')
-    resposta['Content-Disposition'] = 'attachment; filename="relatorio_patrimonio.pdf"'
-    return resposta
-
-        
