@@ -184,3 +184,16 @@ function prepararEdicao(id, pat, descricao, setor, chamado) {
                 alert('Erro: ' + resultado.erro);
             }
         }
+        function baixarRelatorio(formato) {
+            const busca = document.getElementById('busca').value.trim();
+            const status = document.getElementById('filtro-status').value;
+
+            const params = new URLSearchParams();
+            if (busca) params.append('busca', busca);
+            if (status) params.append('status', status);
+
+            const queryString = params.toString();
+            const url = `/api/relatorios/${formato}/` + (queryString ? `?${queryString}` : '');
+
+            window.location.href = url;
+        }

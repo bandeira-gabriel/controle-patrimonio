@@ -7,6 +7,8 @@ from patrimonio.views import (
     equipamento_detalhe,
     exportar_backup,
     importar_backup,
+    exportar_excel,
+    exportar_pdf,
 )
 
 urlpatterns = [
@@ -18,4 +20,6 @@ urlpatterns = [
     path('api/equipamentos/<int:id>/', equipamento_detalhe),
     path('api/backup/exportar/', exportar_backup, name='exportar_backup'),
     path('api/backup/importar/', importar_backup, name='importar_backup'),
+    path('api/relatorios/excel/', exportar_excel, name='exportar_excel'),
+    path('api/relatorios/pdf/', exportar_pdf, name='exportar_pdf'),
 ]

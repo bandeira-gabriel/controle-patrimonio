@@ -24,6 +24,9 @@
         <a href="/api/backup/exportar/"><button type="button">Baixar Backup (.json)</button></a>
         <button type="button" onclick="document.getElementById('input-backup').click()">Restaurar Backup (.json)</button>
         <input type="file" id="input-backup" accept=".json" style="display: none;" onchange="restaurarBackup()">
+
+        <button type="button" onclick="baixarRelatorio('excel')">Exportar Excel (.xlsx)</button>
+        <button type="button" onclick="baixarRelatorio('pdf')">Exportar PDF (.pdf)</button>
     </div>
 
     <h2 id="titulo-form">Cadastro de Equipamento</h2>
