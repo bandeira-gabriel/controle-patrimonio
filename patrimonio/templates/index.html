@@ -20,6 +20,12 @@
         <div class="card">Manutenção: <strong id="qtd-manutencao">0</strong></div>
     </div>
 
+    <div class="barra-backup" style="margin-bottom: 16px;">
+        <a href="/api/backup/exportar/"><button type="button">Baixar Backup (.json)</button></a>
+        <button type="button" onclick="document.getElementById('input-backup').click()">Restaurar Backup (.json)</button>
+        <input type="file" id="input-backup" accept=".json" style="display: none;" onchange="restaurarBackup()">
+    </div>
+
     <h2 id="titulo-form">Cadastro de Equipamento</h2>
     <input type="text" id="pat" placeholder="PAT (ex: 009988)">
     <input type="text" id="descricao" placeholder="Descrição (ex: Monitor Dell)">

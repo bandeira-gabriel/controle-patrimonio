@@ -151,3 +151,36 @@ function prepararEdicao(id, pat, descricao, setor, chamado) {
             });
         }
         carregar();
+
+        async function restaurarBackup() {
+            const input = document.getElementById('input-backup');
+            const arquivo = input.files[0];
+
+            if (!arquivo) return;
+
+            if (!confirm(`Deseja restaurar os dados do arquivo "${arquivo.name}"? Registros com o mesmo PAT serão atualizados.`)) {
+                input.value = '';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('arquivo', arquivo);
+
+            const resp = await fetch('/api/backup/importar/', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': CSRF
+                },
+                body: formData
+            });
+
+            const resultado = await resp.json();
+            input.value = '';
+
+            if (resp.ok) {
+                alert(resultado.mensagem);
+                carregar();
+            } else {
+                alert('Erro: ' + resultado.erro);
+            }
+        }

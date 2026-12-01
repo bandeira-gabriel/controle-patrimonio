@@ -14,4 +14,6 @@ urlpatterns = [
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('api/equipamentos/', equipamentos_api),
     path('api/equipamentos/<int:id>/', equipamento_detalhe),
+    path('api/backup/exportar/', views.exportar_backup, name='exportar_backup'),
+    path('api/backup/importar/', views.importar_backup, name='importar_backup'),
 ]
