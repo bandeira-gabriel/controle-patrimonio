@@ -3,68 +3,268 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Controle de Patrimônio</title>
     <link rel="stylesheet" href="{% static 'style.css' %}">
-</head>     
+</head>
 <body>
     {% csrf_token %}
-    <form action="/logout/" method="post" style="text-align: right;">
-        {% csrf_token %}
-        <button type="submit">Sair</button>
-    </form>
 
-    <div id="resumo">
-        <div class="card">Total: <strong id="qtd-total">0</strong></div>
-        <div class="card">Disponíveis: <strong id="qtd-disponivel">0</strong></div>
-        <div class="card">Em uso: <strong id="qtd-uso">0</strong></div>
-        <div class="card">Manutenção: <strong id="qtd-manutencao">0</strong></div>
-    </div>
+    <header class="navbar">
+        <div class="navbar-container">
+            <div class="navbar-brand">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                    <line x1="8" y1="21" x2="16" y2="21"></line>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                <span>Controle de Patrimônio</span>
+            </div>
 
-    <div class="barra-backup" style="margin-bottom: 16px;">
-        <a href="/api/backup/exportar/"><button type="button">Baixar Backup (.json)</button></a>
-        <button type="button" onclick="document.getElementById('input-backup').click()">Restaurar Backup (.json)</button>
-        <input type="file" id="input-backup" accept=".json" style="display: none;" onchange="restaurarBackup()">
+            <nav class="navbar-tabs">
+                <button type="button" class="nav-tab active" data-tab="patrimonio" onclick="trocarAba('patrimonio')">
+                    Patrimônio
+                </button>
+                <button type="button" class="nav-tab" data-tab="relatorios" onclick="trocarAba('relatorios')">
+                    Relatórios
+                </button>
+                <button type="button" class="nav-tab" data-tab="backup" onclick="trocarAba('backup')">
+                    Backup
+                </button>
+            </nav>
 
-        <button type="button" onclick="baixarRelatorio('excel')">Exportar Excel (.xlsx)</button>
-        <button type="button" onclick="baixarRelatorio('pdf')">Exportar PDF (.pdf)</button>
-    </div>
-
-    <h2 id="titulo-form">Cadastro de Equipamento</h2>
-    <input type="text" id="pat" placeholder="PAT (ex: 009988)">
-    <input type="text" id="descricao" placeholder="Descrição (ex: Monitor Dell)">
-    <input type="text" id="setor" placeholder="Setor (ex: TI)">
-    <input type="text" id="chamado" placeholder="Nº do chamado (opcional)">
-
-    <button id="btn-salvar" onclick="salvar()">Cadastrar</button>
-    <button id="btn-cancelar" onclick="cancelarEdicao()" style="display: none;">Cancelar</button>
-
-    <h2>Lista no Banco (Read / Update / Delete)</h2>
-
-        <div class="filtros">
-            <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, descrição, setor ou usuário...">
-            <select id="filtro-status" onchange="filtrar()">
-                <option value="">Todos os status</option>
-                <option value="disponivel">Disponível</option>
-                <option value="em_uso">Em uso</option>
-                <option value="manutencao">Manutenção</option>
-            </select>
+            <div class="navbar-user">
+                <span class="user-greeting">Olá, <strong>{{ request.user.username|default:"admin" }}</strong></span>
+                <form action="/logout/" method="post" class="logout-form">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-logout">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                            <polyline points="16 17 21 12 16 7"></polyline>
+                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                        </svg>
+                        Sair
+                    </button>
+                </form>
+            </div>
         </div>
+    </header>
 
-    <table>
-        <thead>
-            <tr>
-                <th>PAT</th>
-                <th>Descrição</th>
-                <th>Setor</th>
-                <th>Chamado</th>
-                <th>Status</th>
-                <th>Cadastrado por</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-        <tbody id="tabela"></tbody>
-    </table>
+    <main class="main-container">
+        <!-- ABA 1: PATRIMÔNIO -->
+        <section id="aba-patrimonio" class="tab-section active">
+            <div id="resumo" class="metrics-grid">
+                <div class="metric-card card-total">
+                    <div class="metric-info">
+                        <span class="metric-label">Total</span>
+                        <strong id="qtd-total" class="metric-value">0</strong>
+                    </div>
+                    <div class="metric-icon icon-total">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="8" y1="6" x2="21" y2="6"></line>
+                            <line x1="8" y1="12" x2="21" y2="12"></line>
+                            <line x1="8" y1="18" x2="21" y2="18"></line>
+                            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="metric-card card-disponivel">
+                    <div class="metric-info">
+                        <span class="metric-label">Disponíveis</span>
+                        <strong id="qtd-disponivel" class="metric-value">0</strong>
+                    </div>
+                    <div class="metric-icon icon-disponivel">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="metric-card card-uso">
+                    <div class="metric-info">
+                        <span class="metric-label">Em uso</span>
+                        <strong id="qtd-uso" class="metric-value">0</strong>
+                    </div>
+                    <div class="metric-icon icon-uso">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                            <line x1="8" y1="21" x2="16" y2="21"></line>
+                            <line x1="12" y1="17" x2="12" y2="21"></line>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="metric-card card-manutencao">
+                    <div class="metric-info">
+                        <span class="metric-label">Em Manutenção</span>
+                        <strong id="qtd-manutencao" class="metric-value">0</strong>
+                    </div>
+                    <div class="metric-icon icon-manutencao">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-card">
+                <h2 id="titulo-form" class="panel-title">Cadastro de Equipamento</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="pat">PAT</label>
+                        <input type="text" id="pat" placeholder="Ex: 009988">
+                    </div>
+                    <div class="form-group form-group-wide">
+                        <label for="descricao">Descrição</label>
+                        <input type="text" id="descricao" placeholder="Ex: Monitor Dell">
+                    </div>
+                    <div class="form-group">
+                        <label for="setor">Setor</label>
+                        <input type="text" id="setor" placeholder="Ex: TI">
+                    </div>
+                    <div class="form-group">
+                        <label for="chamado">Nº do chamado</label>
+                        <input type="text" id="chamado" placeholder="Opcional">
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" id="btn-salvar" class="btn btn-primary" onclick="salvar()">Cadastrar</button>
+                        <button type="button" id="btn-cancelar" class="btn btn-secondary" onclick="cancelarEdicao()" style="display: none;">Cancelar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-card">
+                <div class="panel-header">
+                    <h2 class="panel-title">Lista no Banco</h2>
+                </div>
+
+                <div class="filtros">
+                    <div class="search-wrapper">
+                        <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, descrição, setor ou usuário...">
+                    </div>
+                    <select id="filtro-status" onchange="filtrar()">
+                        <option value="">Todos os status</option>
+                        <option value="disponivel">Disponível</option>
+                        <option value="em_uso">Em uso</option>
+                        <option value="manutencao">Manutenção</option>
+                    </select>
+                </div>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>PAT</th>
+                                <th>Descrição</th>
+                                <th>Setor</th>
+                                <th>Chamado</th>
+                                <th>Status</th>
+                                <th>Cadastrado por</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 2: RELATÓRIOS -->
+        <section id="aba-relatorios" class="tab-section">
+            <div class="panel-card">
+                <h2 class="panel-title">Central de Relatórios</h2>
+                <p class="panel-subtitle">Filtre os registros desejados e escolha o formato do arquivo para exportação.</p>
+
+                <div class="filtros" style="margin-bottom: 24px;">
+                    <div class="search-wrapper">
+                        <input type="text" id="rel-busca" placeholder="Filtrar por PAT, descrição, setor ou usuário (opcional)...">
+                    </div>
+                    <select id="rel-status">
+                        <option value="">Todos os status</option>
+                        <option value="disponivel">Disponível</option>
+                        <option value="em_uso">Em uso</option>
+                        <option value="manutencao">Manutenção</option>
+                    </select>
+                </div>
+
+                <div class="split-cards">
+                    <div class="action-box box-excel">
+                        <div class="action-box-icon excel-bg">XLSX</div>
+                        <h3>Relatório em Excel (.xlsx)</h3>
+                        <p>Ideal para análise de dados, filtros em planilha e conferência de inventário.</p>
+                        <button type="button" class="btn btn-excel" onclick="gerarRelatorio('excel')">
+                            Exportar Excel (.xlsx)
+                        </button>
+                    </div>
+
+                    <div class="action-box box-pdf">
+                        <div class="action-box-icon pdf-bg">PDF</div>
+                        <h3>Relatório em PDF (.pdf)</h3>
+                        <p>Documento formatado pronto para impressão, assinatura ou envio formal.</p>
+                        <button type="button" class="btn btn-pdf" onclick="gerarRelatorio('pdf')">
+                            Exportar PDF (.pdf)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 3: BACKUP -->
+        <section id="aba-backup" class="tab-section">
+            <div class="panel-card">
+                <h2 class="panel-title">Backup e Restauração de Dados</h2>
+                <p class="panel-subtitle">Gere cópias de segurança da base de dados ou restaure registros a partir de um arquivo JSON.</p>
+
+                <div class="split-cards">
+                    <div class="action-box">
+                        <div class="action-box-icon neutral-bg">JSON</div>
+                        <h3>Fazer Backup</h3>
+                        <p>Baixa um arquivo <code>.json</code> contendo todos os equipamentos cadastrados no banco.</p>
+                        <a href="/api/backup/exportar/" class="btn btn-primary" style="text-decoration: none; display: inline-flex; justify-content: center;">
+                            Baixar Backup (.json)
+                        </a>
+                    </div>
+
+                    <div class="action-box">
+                        <div class="action-box-icon slate-bg">RESTORE</div>
+                        <h3>Restaurar Backup</h3>
+                        <p>Importa equipamentos a partir de um arquivo <code>.json</code> gerado anteriormente pelo sistema.</p>
+                        <button type="button" class="btn btn-secondary" onclick="document.getElementById('input-backup').click()">
+                            Selecionar Arquivo (.json)
+                        </button>
+                        <input type="file" id="input-backup" accept=".json" style="display: none;" onchange="restaurarBackup()">
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
 
     <script src="{% static 'app.js' %}"></script>
+    <script>
+        function trocarAba(aba) {
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === aba);
+            });
+            document.querySelectorAll('.tab-section').forEach(sec => {
+                sec.classList.toggle('active', sec.id === 'aba-' + aba);
+            });
+            if (aba === 'relatorios') {
+                document.getElementById('rel-busca').value = document.getElementById('busca').value;
+                document.getElementById('rel-status').value = document.getElementById('filtro-status').value;
+            }
+        }
+
+        function gerarRelatorio(tipo) {
+            document.getElementById('busca').value = document.getElementById('rel-busca').value;
+            document.getElementById('filtro-status').value = document.getElementById('rel-status').value;
+            filtrar();
+            baixarRelatorio(tipo);
+        }
+    </script>
 </body>
 </html>
