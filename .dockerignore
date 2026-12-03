@@ -1,9 +1,9 @@
-venv/
-__pycache__/
+venv
+__pycache__
 *.pyc
-.git/
+*.pyo
+.git
 .gitignore
 db.sqlite3
-dados/
-comandos_git.txt
-atalhos_vscode_django.txt
+staticfiles
+.env

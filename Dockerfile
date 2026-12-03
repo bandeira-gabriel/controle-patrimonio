@@ -10,4 +10,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+RUN SECRET_KEY=chave-temporaria-build python manage.py collectstatic --noinput
+
 EXPOSE 8000
