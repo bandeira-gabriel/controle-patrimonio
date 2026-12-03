@@ -2,16 +2,16 @@ services:
   db:
     image: postgres:16-alpine
     container_name: patrimonio_db_dev
+    env_file:
+      - .env
     environment:
       POSTGRES_DB: patrimonio_dev
-      POSTGRES_USER: patrimonio_user
-      POSTGRES_PASSWORD: dev_password
     ports:
       - "5432:5432"
     volumes:
       - pgdata_dev:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U patrimonio_user -d patrimonio_dev"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d patrimonio_dev"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -24,14 +24,11 @@ services:
       - "8000:8000"
     volumes:
       - .:/app
+    env_file:
+      - .env
     environment:
       DEBUG: "True"
-      DB_ENGINE: postgres
       DB_NAME: patrimonio_dev
-      DB_USER: patrimonio_user
-      DB_PASSWORD: dev_password
-      DB_HOST: db
-      DB_PORT: "5432"
     depends_on:
       db:
         condition: service_healthy

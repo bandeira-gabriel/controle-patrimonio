@@ -1,6 +1,22 @@
+# Ambientes virtuais e Python
 venv/
+.venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+
+# Variáveis de ambiente (mantém apenas o .env.example)
+.env
+.env.*
+!.env.example
+
+# Bancos locais e arquivos estáticos gerados
 db.sqlite3
-comandos_git.txt
-atalhos_vscode_django.txt
+db.sqlite3-journal
+staticfiles/
+media/
+
+# VS Code e Sistema
+.vscode/
+.DS_Store
+Thumbs.db

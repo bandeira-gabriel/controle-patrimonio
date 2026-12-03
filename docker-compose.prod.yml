@@ -1,39 +1,31 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: patrimonio_db_prod
-    environment:
-      POSTGRES_DB: patrimonio_prod
-      POSTGRES_USER: patrimonio_user
-      POSTGRES_PASSWORD: prod_password_segura
+    container_name: controle_patrimonio_db
+    restart: always
+    env_file:
+      - .env
     volumes:
       - pgdata_prod:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U patrimonio_user -d patrimonio_prod"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
-    restart: unless-stopped
 
   web:
     build: .
     container_name: controle_patrimonio_prod
-    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers 3
+    restart: always
+    working_dir: /app
+    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers 3 --threads 2
     ports:
       - "8000:8000"
-    environment:
-      DEBUG: "False"
-      ALLOWED_HOSTS: "localhost,127.0.0.1,*"
-      DB_ENGINE: postgres
-      DB_NAME: patrimonio_prod
-      DB_USER: patrimonio_user
-      DB_PASSWORD: prod_password_segura
-      DB_HOST: db
-      DB_PORT: "5432"
+    env_file:
+      - .env
     depends_on:
       db:
         condition: service_healthy
-    restart: unless-stopped
 
 volumes:
   pgdata_prod:
