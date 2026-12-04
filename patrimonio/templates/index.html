@@ -143,7 +143,7 @@
                 </div>
             </div>
 
-            <div class="panel-card">
+            <div id="card-lista-banco" class="panel-card">
                 <div class="panel-header">
                     <h2 class="panel-title">Lista no Banco</h2>
                 </div>
@@ -157,6 +157,13 @@
                         <option value="disponivel">Disponível</option>
                         <option value="em_uso">Em uso</option>
                         <option value="manutencao">Manutenção</option>
+                    </select>
+                    <select id="itens-por-pagina" onchange="mudarTamanhoPagina()" title="Itens por página">
+                        <option value="10">10 por página</option>
+                        <option value="15" selected>15 por página</option>
+                        <option value="25">25 por página</option>
+                        <option value="50">50 por página</option>
+                        <option value="100">100 por página</option>
                     </select>
                 </div>
 
@@ -177,6 +184,8 @@
                         <tbody id="tabela"></tbody>
                     </table>
                 </div>
+
+                <div id="paginacao" class="pagination-bar"></div>
             </div>
         </section>
 

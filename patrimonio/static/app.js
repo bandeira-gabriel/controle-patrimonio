@@ -2,6 +2,9 @@ const API = '/api/equipamentos/';
 const CSRF = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
 let idEmEdicao = null;
+let todosEquipamentos = [];
+let paginaAtual = 1;
+let itensPorPagina = 15;
 
 function escJs(texto) {
     return String(texto || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -38,22 +41,98 @@ function cancelarEdicao() {
 }
 
 // READ (GET)
-async function carregar() {
+async function carregar(resetarPagina = false) {
     const resp = await fetch(API);
-    const lista = await resp.json();
-
-    const tbody = document.getElementById('tabela');
-    tbody.innerHTML = '';
+    todosEquipamentos = await resp.json();
 
     let disp = 0;
     let uso = 0;
     let manut = 0;
 
-    lista.forEach(item => {
+    todosEquipamentos.forEach(item => {
         if (item.status === 'disponivel') disp++;
         else if (item.status === 'em_uso') uso++;
         else if (item.status === 'manutencao') manut++;
+    });
 
+    document.getElementById('qtd-total').innerText = todosEquipamentos.length;
+    document.getElementById('qtd-disponivel').innerText = disp;
+    document.getElementById('qtd-uso').innerText = uso;
+    document.getElementById('qtd-manutencao').innerText = manut;
+
+    if (resetarPagina) {
+        paginaAtual = 1;
+    }
+
+    renderizarTabela();
+}
+
+function filtrar() {
+    paginaAtual = 1;
+    renderizarTabela();
+}
+
+function mudarTamanhoPagina() {
+    const seletor = document.getElementById('itens-por-pagina');
+    itensPorPagina = parseInt(seletor.value, 10) || 15;
+    paginaAtual = 1;
+    renderizarTabela();
+}
+
+function irParaPagina(pagina, rolarParaTabela = false) {
+    paginaAtual = pagina;
+    renderizarTabela();
+
+    if (rolarParaTabela) {
+        const card = document.getElementById('card-lista-banco');
+        if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+}
+
+function renderizarTabela() {
+    const termo = document.getElementById('busca').value.toLowerCase().trim();
+    const statusEscolhido = document.getElementById('filtro-status').value;
+    const tbody = document.getElementById('tabela');
+
+    const filtrados = todosEquipamentos.filter(item => {
+        const bateStatus = statusEscolhido === '' || item.status === statusEscolhido;
+        if (!bateStatus) return false;
+
+        if (termo === '') return true;
+
+        const textoItem = [
+            item.pat,
+            item.numero_serie,
+            item.descricao,
+            item.setor,
+            item.chamado,
+            item.cadastrado_por__username
+        ].join(' ').toLowerCase();
+
+        return textoItem.includes(termo);
+    });
+
+    const totalFiltrados = filtrados.length;
+    const totalPaginas = Math.max(1, Math.ceil(totalFiltrados / itensPorPagina));
+
+    if (paginaAtual > totalPaginas) paginaAtual = totalPaginas;
+    if (paginaAtual < 1) paginaAtual = 1;
+
+    const inicio = (paginaAtual - 1) * itensPorPagina;
+    const fim = inicio + itensPorPagina;
+    const itensPagina = filtrados.slice(inicio, fim);
+
+    tbody.innerHTML = '';
+
+    if (itensPagina.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; opacity: 0.75;">Nenhum equipamento encontrado para o filtro selecionado.</td></tr>';
+        renderizarPaginacao(0, 1, 0, 0);
+        return;
+    }
+
+    itensPagina.forEach(item => {
         tbody.innerHTML += `
             <tr data-status="${item.status}">
                 <td>${item.pat}</td>
@@ -77,12 +156,70 @@ async function carregar() {
         `;
     });
 
-    document.getElementById('qtd-total').innerText = lista.length;
-    document.getElementById('qtd-disponivel').innerText = disp;
-    document.getElementById('qtd-uso').innerText = uso;
-    document.getElementById('qtd-manutencao').innerText = manut;
+    renderizarPaginacao(totalFiltrados, totalPaginas, inicio + 1, Math.min(fim, totalFiltrados));
+}
 
-    filtrar();
+function gerarSequenciaPaginas(atual, total) {
+    if (total <= 7) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+    }
+
+    const paginas = [1];
+    if (atual > 3) paginas.push('...');
+
+    const inicio = Math.max(2, atual - 1);
+    const fim = Math.min(total - 1, atual + 1);
+    for (let p = inicio; p <= fim; p++) {
+        paginas.push(p);
+    }
+
+    if (atual < total - 2) paginas.push('...');
+    paginas.push(total);
+    return paginas;
+}
+
+function renderizarPaginacao(totalFiltrados, totalPaginas, inicioExibido, fimExibido) {
+    const container = document.getElementById('paginacao');
+    if (!container) return;
+
+    if (totalFiltrados === 0) {
+        container.innerHTML = '<span class="pagination-info">0 equipamentos encontrados</span>';
+        return;
+    }
+
+    const sequencia = gerarSequenciaPaginas(paginaAtual, totalPaginas);
+    let botoesHtml = `
+        <button type="button" class="page-btn" ${paginaAtual === 1 ? 'disabled' : ''} onclick="irParaPagina(${paginaAtual - 1}, true)">
+            &laquo; Anterior
+        </button>
+    `;
+
+    sequencia.forEach(p => {
+        if (p === '...') {
+            botoesHtml += '<span class="page-ellipsis">...</span>';
+        } else {
+            botoesHtml += `
+                <button type="button" class="page-btn ${p === paginaAtual ? 'active' : ''}" onclick="irParaPagina(${p}, true)">
+                    ${p}
+                </button>
+            `;
+        }
+    });
+
+    botoesHtml += `
+        <button type="button" class="page-btn" ${paginaAtual === totalPaginas ? 'disabled' : ''} onclick="irParaPagina(${paginaAtual + 1}, true)">
+            Próxima &raquo;
+        </button>
+    `;
+
+    container.innerHTML = `
+        <span class="pagination-info">
+            Mostrando <strong>${inicioExibido}</strong>&ndash;<strong>${fimExibido}</strong> de <strong>${totalFiltrados}</strong> equipamento(s)
+        </span>
+        <div class="pagination-controls">
+            ${botoesHtml}
+        </div>
+    `;
 }
 
 // CREATE (POST) e UPDATE COMPLETO (PUT)
@@ -109,7 +246,7 @@ async function salvar() {
 
     if (resp.ok) {
         cancelarEdicao();
-        carregar();
+        carregar(false);
     } else {
         const resultado = await resp.json();
         alert('Erro: ' + resultado.erro);
@@ -126,7 +263,7 @@ async function mudarStatus(id, novoStatus) {
         },
         body: JSON.stringify({ status: novoStatus })
     });
-    carregar();
+    carregar(false);
 }
 
 // DELETE (DELETE) com confirmação
@@ -141,26 +278,10 @@ async function apagar(id, pat) {
             'X-CSRFToken': CSRF
         }
     });
-    carregar();
+    carregar(false);
 }
 
-function filtrar() {
-    const termo = document.getElementById('busca').value.toLowerCase();
-    const statusEscolhido = document.getElementById('filtro-status').value;
-    const linhas = document.querySelectorAll('#tabela tr');
-
-    linhas.forEach(linha => {
-        const texto = linha.innerText.toLowerCase();
-        const statusLinha = linha.dataset.status;
-
-        const bateTexto = texto.includes(termo);
-        const bateStatus = statusEscolhido === '' || statusLinha === statusEscolhido;
-
-        linha.style.display = (bateTexto && bateStatus) ? '' : 'none';
-    });
-}
-
-carregar();
+carregar(true);
 
 async function restaurarBackup() {
     const input = document.getElementById('input-backup');
@@ -189,7 +310,7 @@ async function restaurarBackup() {
 
     if (resp.ok) {
         alert(resultado.mensagem);
-        carregar();
+        carregar(true);
     } else {
         alert('Erro: ' + resultado.erro);
     }
@@ -267,7 +388,7 @@ async function restaurarBackupAuto(nomeArquivo) {
     const resultado = await resp.json();
     if (resp.ok) {
         alert(resultado.mensagem);
-        carregar();
+        carregar(true);
     } else {
         alert('Erro: ' + resultado.erro);
     }
