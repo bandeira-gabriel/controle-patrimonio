@@ -224,7 +224,7 @@
         <section id="aba-backup" class="tab-section">
             <div class="panel-card">
                 <h2 class="panel-title">Backup e Restauração Manual</h2>
-                <p class="panel-subtitle">Gere cópias de segurança imediatas ou restaure registros a partir de um arquivo JSON.</p>
+                <p class="panel-subtitle">Gere cópias de segurança imediatas ou restaure registros a partir de arquivos JSON ou CSV (SONDA).</p>
 
                 <div class="split-cards">
                     <div class="action-box">
@@ -238,12 +238,12 @@
 
                     <div class="action-box">
                         <div class="action-box-icon slate-bg">RESTORE</div>
-                        <h3>Restaurar Backup</h3>
-                        <p>Importa equipamentos a partir de um arquivo <code>.json</code> gerado anteriormente pelo sistema.</p>
+                        <h3>Restaurar Backup / Planilha</h3>
+                        <p>Importa equipamentos a partir de um arquivo <code>.json</code> ou planilha <code>.csv</code> exportada do SONDA.</p>
                         <button type="button" class="btn btn-secondary" onclick="document.getElementById('input-backup').click()">
-                            Selecionar Arquivo (.json)
+                            Selecionar Arquivo (.json ou .csv)
                         </button>
-                        <input type="file" id="input-backup" accept=".json" style="display: none;" onchange="restaurarBackup()">
+                        <input type="file" id="input-backup" accept=".json,.csv" style="display: none;" onchange="restaurarBackup()">
                     </div>
                 </div>
             </div>

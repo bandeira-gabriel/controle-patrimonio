@@ -1,4 +1,6 @@
 # BLOCO 1: Imports
+import csv
+import io
 import json
 import re
 from datetime import datetime
@@ -71,7 +73,7 @@ def equipamento_detalhe(request, id):
         return JsonResponse({'mensagem': 'Excluído!'})
 
 
-# BLOCO 5: Backup e Restauração em JSON (Manual e Automático)
+# BLOCO 5: Backup e Restauração em JSON/CSV (Manual e Automático)
 PADRAO_BACKUP_AUTO = re.compile(r'^backup_auto_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json$')
 
 
@@ -79,6 +81,31 @@ def _pasta_backups_auto():
     pasta = Path(settings.BASE_DIR) / 'backups_automaticos'
     pasta.mkdir(parents=True, exist_ok=True)
     return pasta
+
+
+def _limpar_celula_csv(valor):
+    texto = str(valor or '').strip()
+    if texto.startswith('="') and texto.endswith('"'):
+        texto = texto[2:-1]
+    elif texto.startswith('='):
+        texto = texto[1:].strip('"')
+    return texto.strip()
+
+
+def _extrair_pat_e_sn(pat_bruto):
+    pat = pat_bruto[:30]
+    sn_extraido = ''
+
+    if ' - ' in pat_bruto:
+        partes = [p.strip() for p in pat_bruto.split(' - ', 1)]
+        pat = partes[0][:30]
+        sn_extraido = partes[1][:60]
+    elif pat_bruto.upper().startswith('S/N'):
+        sn_extraido = pat_bruto[3:].strip(' :.-')[:60]
+    elif not pat_bruto.isdigit() and len(pat_bruto) >= 6:
+        sn_extraido = pat_bruto[:60]
+
+    return pat, sn_extraido
 
 
 @login_required
@@ -100,12 +127,94 @@ def importar_backup(request):
 
     arquivo = request.FILES.get('arquivo')
     if not arquivo:
-        return JsonResponse({'erro': 'Nenhum arquivo JSON enviado.'}, status=400)
+        return JsonResponse({'erro': 'Nenhum arquivo enviado.'}, status=400)
+
+    nome_arquivo = arquivo.name.lower()
 
     try:
+        # CASO 1: Importação direta de CSV exportado do SONDA (movimentacoes.csv)
+        if nome_arquivo.endswith('.csv'):
+            conteudo = arquivo.read().decode('utf-8-sig', errors='replace')
+            leitor = csv.DictReader(io.StringIO(conteudo), delimiter=';')
+            linhas_ativas = []
+
+            for idx, row in enumerate(leitor):
+                situacao = _limpar_celula_csv(row.get('Situação', '')).lower()
+                if situacao == 'cancelada':
+                    continue
+
+                dt_str = _limpar_celula_csv(row.get('Data', ''))
+                try:
+                    dt_obj = datetime.strptime(dt_str, '%d/%m/%Y, %H:%M')
+                except ValueError:
+                    dt_obj = datetime.min
+
+                proto = _limpar_celula_csv(row.get('Protocolo', ''))
+                m_proto = re.search(r'-(\d+)', proto)
+                proto_num = int(m_proto.group(1)) if m_proto else 0
+                linhas_ativas.append((dt_obj, proto_num, idx, row))
+
+            linhas_ativas.sort(key=lambda x: (x[0], x[1], x[2]))
+            consolidados = {}
+
+            for _, _, _, row in linhas_ativas:
+                pat_bruto = _limpar_celula_csv(row.get('Patrimônio', ''))
+                desc = _limpar_celula_csv(row.get('Descrição', ''))[:120]
+                if not pat_bruto:
+                    continue
+
+                pat, sn_extraido = _extrair_pat_e_sn(pat_bruto)
+                tipo = _limpar_celula_csv(row.get('Tipo', '')).lower()
+                origem = _limpar_celula_csv(row.get('Origem', ''))
+                destino = _limpar_celula_csv(row.get('Destino', ''))
+                setor = (
+                    f'{origem} > {destino}'[:80]
+                    if origem and destino
+                    else (destino or origem or 'SETIC')[:80]
+                )
+
+                chamado_bruto = _limpar_celula_csv(row.get('Chamado', ''))
+                chamado = (
+                    ''
+                    if chamado_bruto.upper() in {'N/T', 'N\\T', 'NIT', 'NAO IDENTIFICADO', 'NÃO IDENTIFICADO', '?'}
+                    else chamado_bruto[:50]
+                )
+
+                if 'DEFEITO' in desc.upper() or 'SEM FONTE' in desc.upper():
+                    status = 'manutencao'
+                elif tipo.startswith('sa'):
+                    status = 'em_uso'
+                else:
+                    status = 'disponivel'
+
+                consolidados[pat] = {
+                    'numero_serie': sn_extraido,
+                    'descricao': desc,
+                    'setor': setor,
+                    'chamado': chamado,
+                    'status': status,
+                }
+
+            for pat, info in consolidados.items():
+                Equipamento.objects.update_or_create(
+                    pat=pat,
+                    defaults={
+                        'numero_serie': info['numero_serie'],
+                        'descricao': info['descricao'],
+                        'setor': info['setor'],
+                        'chamado': info['chamado'],
+                        'status': info['status'],
+                        'cadastrado_por': request.user,
+                    },
+                )
+
+            return JsonResponse({
+                'mensagem': f'{len(consolidados)} equipamentos importados com sucesso do CSV ({len(linhas_ativas)} movimentações ativas)!'
+            })
+
+        # CASO 2 e 3: Arquivos JSON (lista atual do sistema ou legado {"movs": [...]})
         dados = json.load(arquivo)
 
-        # CASO 1: Formato atual do sistema Django (lista direta de equipamentos)
         if isinstance(dados, list):
             for item in dados:
                 Equipamento.objects.update_or_create(
@@ -121,7 +230,6 @@ def importar_backup(request):
                 )
             return JsonResponse({'mensagem': f'{len(dados)} equipamentos restaurados com sucesso!'})
 
-        # CASO 2: Formato legado com histórico de movimentações ({"movs": [...]})
         if isinstance(dados, dict) and isinstance(dados.get('movs'), list):
             movs_ordenadas = sorted(
                 dados['movs'],
@@ -143,25 +251,28 @@ def importar_backup(request):
 
                 movs_validas += 1
                 tipo = str(mov.get('tipo', 'E')).strip().upper()
-                destino = str(mov.get('destino', 'SETIC')).strip()[:80]
+                origem = str(mov.get('origem', '')).strip()
+                destino = str(mov.get('destino', 'SETIC')).strip()
+                setor = f'{origem} > {destino}'[:80] if origem and destino else destino[:80]
+
                 chamado_bruto = str(mov.get('chamado', '')).strip()
                 chamado = (
                     ''
-                    if chamado_bruto.upper() in {'N/T', 'N\\T', 'NAO IDENTIFICADO', 'NÃO IDENTIFICADO', '?'}
+                    if chamado_bruto.upper() in {'N/T', 'N\\T', 'NIT', 'NAO IDENTIFICADO', 'NÃO IDENTIFICADO', '?'}
                     else chamado_bruto[:50]
                 )
 
                 for item in mov.get('itens', []):
-                    pat = str(item.get('pat', '')).strip()[:30]
+                    pat_bruto = str(item.get('pat', '')).strip()
                     desc = str(item.get('desc', '')).strip()[:120]
-                    if not pat:
+                    if not pat_bruto:
                         continue
 
-                    sn_extraido = str(item.get('sn', item.get('numero_serie', ''))).strip()[:60]
-                    if not sn_extraido and pat.upper().startswith('S/N'):
-                        sn_extraido = pat[3:].strip(' :.-')[:60]
+                    pat, sn_extraido = _extrair_pat_e_sn(pat_bruto)
+                    if not sn_extraido:
+                        sn_extraido = str(item.get('sn', item.get('numero_serie', ''))).strip()[:60]
 
-                    if 'DEFEITO' in desc.upper():
+                    if 'DEFEITO' in desc.upper() or 'SEM FONTE' in desc.upper():
                         status = 'manutencao'
                     elif tipo == 'S':
                         status = 'em_uso'
@@ -171,7 +282,7 @@ def importar_backup(request):
                     consolidados[pat] = {
                         'numero_serie': sn_extraido,
                         'descricao': desc,
-                        'setor': destino,
+                        'setor': setor,
                         'chamado': chamado,
                         'status': status,
                     }
@@ -195,7 +306,7 @@ def importar_backup(request):
 
         return JsonResponse({'erro': 'Formato de backup inválido.'}, status=400)
     except Exception as erro:
-        return JsonResponse({'erro': f'Falha ao ler o backup: {str(erro)}'}, status=400)
+        return JsonResponse({'erro': f'Falha ao ler o arquivo: {str(erro)}'}, status=400)
 
 
 @login_required
@@ -295,7 +406,7 @@ def restaurar_backup_automatico(request, nome_arquivo):
         return JsonResponse({'erro': f'Falha ao restaurar: {str(erro)}'}, status=400)
 
 
-# BLOCO 6: Relatórios em Excel e PDF com Filtros
+# BLOCO 6: Relatórios em Excel e PDF com Filtros e Identidade Visual
 STATUS_NOMES = {
     'estoque': 'Estoque',
     'disponivel': 'Disponível',
@@ -326,6 +437,93 @@ def _filtrar_equipamentos(request):
     return qs
 
 
+class RelatorioPatrimonioPDF(FPDF):
+    def __init__(self, data_emissao, total_registros, resumo_filtro):
+        super().__init__(orientation='L', unit='mm', format='A4')
+        self.data_emissao = data_emissao
+        self.total_registros = total_registros
+        self.resumo_filtro = resumo_filtro
+
+    def _desenhar_logo(self):
+        # Cartão escuro da marca (mesma identidade da navbar)
+        self.set_fill_color(15, 23, 42)
+        self.rect(10, 10, 78, 17, style='F')
+
+        # Faixa lateral azul de destaque
+        self.set_fill_color(59, 130, 246)
+        self.rect(10, 10, 2.2, 17, style='F')
+
+        # Tela interna do monitor + selo de conferência
+        self.set_fill_color(30, 58, 138)
+        self.rect(17.6, 14.8, 7.8, 4.8, style='F')
+
+        self.set_draw_color(96, 165, 250)
+        self.set_line_width(0.55)
+        self.line(19.7, 17.3, 21.0, 18.5)
+        self.line(21.0, 18.5, 23.4, 16.0)
+
+        # Contorno branco e pedestal do monitor
+        self.set_draw_color(255, 255, 255)
+        self.set_line_width(0.65)
+        self.rect(16.5, 13.8, 10.0, 6.8, style='D')
+        self.line(21.5, 20.6, 21.5, 22.6)
+        self.line(19.0, 22.6, 24.0, 22.6)
+
+        # Tipografia da marca
+        self.set_xy(30.5, 13.2)
+        self.set_font('Helvetica', 'B', 7.5)
+        self.set_text_color(148, 163, 184)
+        self.cell(45, 3.5, 'CONTROLE DE')
+
+        self.set_xy(30.5, 17.5)
+        self.set_font('Helvetica', 'B', 11.5)
+        self.set_text_color(255, 255, 255)
+        self.cell(45, 5.0, 'PATRIMÔNIO')
+
+    def header(self):
+        self._desenhar_logo()
+
+        # Título e metadados alinhados à direita
+        self.set_xy(92, 11.2)
+        self.set_font('Helvetica', 'B', 13)
+        self.set_text_color(15, 23, 42)
+        self.cell(195, 6, 'Relatório de Controle de Patrimônio', align='R')
+
+        self.set_xy(92, 17.5)
+        self.set_font('Helvetica', '', 8.5)
+        self.set_text_color(71, 85, 105)
+        self.cell(
+            195,
+            4.5,
+            f'Emitido em: {self.data_emissao} (Horário do Acre)  |  Total: {self.total_registros} registro(s)',
+            align='R',
+        )
+
+        self.set_xy(92, 22.2)
+        self.set_font('Helvetica', 'I', 8)
+        self.set_text_color(100, 116, 139)
+        self.cell(195, 4, self.resumo_filtro, align='R')
+
+        # Linha divisória
+        self.set_draw_color(203, 213, 225)
+        self.set_line_width(0.4)
+        self.line(10, 30, 287, 30)
+
+        self.set_text_color(15, 23, 42)
+        self.set_y(33.5)
+
+    def footer(self):
+        self.set_y(-12)
+        self.set_draw_color(226, 232, 240)
+        self.set_line_width(0.3)
+        self.line(10, self.get_y() - 1.5, 287, self.get_y() - 1.5)
+
+        self.set_font('Helvetica', '', 8)
+        self.set_text_color(100, 116, 139)
+        self.cell(140, 5, 'Controle de Patrimônio  •  Documento gerado automaticamente pelo sistema', align='L')
+        self.cell(137, 5, f'Página {self.page_no()} de {{nb}}', align='R')
+
+
 @login_required
 def exportar_excel(request):
     equipamentos = _filtrar_equipamentos(request)
@@ -334,7 +532,7 @@ def exportar_excel(request):
     ws = wb.active
     ws.title = 'Patrimônio'
 
-    data_emissao = datetime.now().strftime('%d/%m/%Y %H:%M')
+    data_emissao = datetime.now(ZoneInfo('America/Rio_Branco')).strftime('%d/%m/%Y %H:%M')
     ws.append([f'Relatório de Controle de Patrimônio — Emitido em {data_emissao}'])
     ws['A1'].font = Font(bold=True, size=12)
     ws.append([])
@@ -376,25 +574,47 @@ def exportar_excel(request):
 @login_required
 def exportar_pdf(request):
     equipamentos = _filtrar_equipamentos(request)
+    busca = request.GET.get('busca', '').strip()
+    status = request.GET.get('status', '').strip()
 
-    pdf = FPDF(orientation='L', unit='mm', format='A4')
-    pdf.set_auto_page_break(auto=True, margin=15)
+    partes_filtro = []
+    if status:
+        partes_filtro.append(f"Status: {STATUS_NOMES.get(status, status)}")
+    if busca:
+        partes_filtro.append(f'Busca: "{busca}"')
+    resumo_filtro = 'Filtros aplicados: ' + ' | '.join(partes_filtro) if partes_filtro else 'Listagem geral de equipamentos'
+
+    data_emissao = datetime.now(ZoneInfo('America/Rio_Branco')).strftime('%d/%m/%Y %H:%M')
+
+    pdf = RelatorioPatrimonioPDF(
+        data_emissao=data_emissao,
+        total_registros=equipamentos.count(),
+        resumo_filtro=resumo_filtro,
+    )
+    pdf.alias_nb_pages()
+    pdf.set_auto_page_break(auto=True, margin=16)
     pdf.add_page()
 
-    data_emissao = datetime.now().strftime('%d/%m/%Y %H:%M')
-    pdf.set_font('Helvetica', 'B', 14)
-    pdf.cell(0, 8, 'Relatório de Controle de Patrimônio', new_x='LMARGIN', new_y='NEXT')
+    pdf.set_font('Helvetica', '', 8.5)
+    pdf.set_draw_color(203, 213, 225)
 
-    pdf.set_font('Helvetica', '', 9)
-    pdf.cell(0, 6, f'Emitido em: {data_emissao} | Total de registros: {equipamentos.count()}', new_x='LMARGIN', new_y='NEXT')
-    pdf.ln(4)
+    opcoes_tabela = {
+        'col_widths': (26, 36, 72, 42, 33, 34, 34),
+        'text_align': ('LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'CENTER', 'LEFT'),
+        'borders_layout': 'HORIZONTAL_LINES',
+    }
 
-    pdf.set_font('Helvetica', '', 9)
-    with pdf.table(
-        col_widths=(26, 36, 72, 42, 33, 34, 34),
-        text_align=('LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'CENTER', 'LEFT'),
-        borders_layout='HORIZONTAL_LINES',
-    ) as tabela:
+    try:
+        from fpdf.fonts import FontFace
+        opcoes_tabela['headings_style'] = FontFace(
+            emphasis='BOLD',
+            color=(255, 255, 255),
+            fill_color=(15, 23, 42),
+        )
+    except ImportError:
+        pass
+
+    with pdf.table(**opcoes_tabela) as tabela:
         linha_topo = tabela.row()
         for titulo in ['PAT', 'S/N', 'Descrição', 'Setor', 'Nº do Chamado', 'Status', 'Cadastrado por']:
             linha_topo.cell(titulo)
