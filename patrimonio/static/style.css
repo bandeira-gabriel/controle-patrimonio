@@ -585,3 +585,27 @@ tbody td select {
     color: #ffffff;
     border-color: #059669;
 }
+/* Etiquetas de Entrada e Saída na tabela */
+.badge-mov {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 9px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.badge-entrada {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+
+.badge-saida {
+    background-color: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #93c5fd;
+}
+

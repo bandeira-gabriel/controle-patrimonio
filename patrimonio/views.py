@@ -24,26 +24,88 @@ def pagina_teste(request):
     return render(request, 'index.html')
 
 
+def _normalizar_movimentacao(valor, status_fallback='disponivel'):
+    texto = str(valor or '').strip().lower()
+    if texto.startswith('sa'):
+        return 'saida'
+    if texto.startswith('en'):
+        return 'entrada'
+    return 'saida' if status_fallback == 'em_uso' else 'entrada'
+
+
+def _extrair_origem_destino(origem_bruta, destino_bruto, setor_bruto=''):
+    origem = str(origem_bruta or '').strip()[:80]
+    destino = str(destino_bruto or '').strip()[:80]
+    setor = str(setor_bruto or '').strip()
+
+    if not origem and not destino and setor:
+        if ' > ' in setor:
+            partes = [p.strip() for p in setor.split(' > ', 1)]
+            origem, destino = partes[0][:80], partes[1][:80]
+        else:
+            destino = setor[:80]
+
+    setor_combinado = (
+        f'{origem} > {destino}'[:160]
+        if origem and destino
+        else (destino or origem or setor)[:160]
+    )
+    return origem, destino, setor_combinado
+
+
 # BLOCO 3: Ler (GET) e Criar (POST)
 @login_required
 def equipamentos_api(request):
     if request.method == 'GET':
-        equipamentos = list(Equipamento.objects.values(
-            'id', 'pat', 'numero_serie', 'descricao', 'setor', 'chamado', 'obs', 'status', 'cadastrado_por__username'
+        equipamentos = list(Equipamento.objects.order_by('-id').values(
+            'id',
+            'pat',
+            'numero_serie',
+            'descricao',
+            'tipo_movimentacao',
+            'setor_origem',
+            'setor_destino',
+            'setor',
+            'chamado',
+            'obs',
+            'status',
+            'cadastrado_por__username',
         ))
         return JsonResponse(equipamentos, safe=False)
 
     if request.method == 'POST':
         try:
             dados = json.loads(request.body)
+            pat = str(dados.get('pat', '')).strip()[:30]
+            descricao = str(dados.get('descricao', '')).strip()[:120]
+            origem, destino, setor_combinado = _extrair_origem_destino(
+                dados.get('setor_origem', ''),
+                dados.get('setor_destino', ''),
+                dados.get('setor', ''),
+            )
+
+            if not pat or not descricao or not (destino or origem):
+                return JsonResponse(
+                    {'erro': 'Preencha PAT, Descrição e o Setor de Destino.'},
+                    status=400,
+                )
+
+            tipo_mov = _normalizar_movimentacao(dados.get('tipo_movimentacao', 'entrada'))
+            status_padrao = 'em_uso' if tipo_mov == 'saida' else 'disponivel'
+            status_escolhido = str(dados.get('status', '')).strip() or status_padrao
+
             novo = Equipamento.objects.create(
-                pat=dados['pat'].strip()[:30],
-                numero_serie=dados.get('numero_serie', '').strip()[:60],
-                descricao=dados['descricao'].strip()[:120],
-                setor=dados['setor'].strip()[:80],
-                chamado=dados.get('chamado', '').strip()[:50],
-                obs=dados.get('obs', '').strip()[:255],
-                cadastrado_por=request.user
+                pat=pat,
+                numero_serie=str(dados.get('numero_serie', '')).strip()[:60],
+                descricao=descricao,
+                tipo_movimentacao=tipo_mov,
+                setor_origem=origem,
+                setor_destino=destino,
+                setor=setor_combinado,
+                chamado=str(dados.get('chamado', '')).strip()[:50],
+                obs=str(dados.get('obs', '')).strip()[:255],
+                status=status_escolhido,
+                cadastrado_por=request.user,
             )
             return JsonResponse({'id': novo.id, 'mensagem': 'Criado!'}, status=201)
         except Exception as erro:
@@ -58,12 +120,28 @@ def equipamento_detalhe(request, id):
     if request.method == 'PUT':
         try:
             dados = json.loads(request.body)
-            item.pat = dados.get('pat', item.pat)
-            item.numero_serie = dados.get('numero_serie', item.numero_serie)
-            item.descricao = dados.get('descricao', item.descricao)
-            item.setor = dados.get('setor', item.setor)
-            item.chamado = dados.get('chamado', item.chamado)
-            item.obs = dados.get('obs', item.obs)
+            item.pat = str(dados.get('pat', item.pat)).strip()[:30]
+            item.numero_serie = str(dados.get('numero_serie', item.numero_serie)).strip()[:60]
+            item.descricao = str(dados.get('descricao', item.descricao)).strip()[:120]
+
+            if 'tipo_movimentacao' in dados:
+                item.tipo_movimentacao = _normalizar_movimentacao(
+                    dados.get('tipo_movimentacao'),
+                    item.status,
+                )
+
+            if 'setor_origem' in dados or 'setor_destino' in dados or 'setor' in dados:
+                origem, destino, setor_combinado = _extrair_origem_destino(
+                    dados.get('setor_origem', item.setor_origem),
+                    dados.get('setor_destino', item.setor_destino),
+                    dados.get('setor', item.setor),
+                )
+                item.setor_origem = origem
+                item.setor_destino = destino
+                item.setor = setor_combinado
+
+            item.chamado = str(dados.get('chamado', item.chamado)).strip()[:50]
+            item.obs = str(dados.get('obs', item.obs)).strip()[:255]
             item.status = dados.get('status', item.status)
             item.save()
             return JsonResponse({'mensagem': 'Atualizado!'})
@@ -112,8 +190,17 @@ def _extrair_pat_e_sn(pat_bruto):
 
 @login_required
 def exportar_backup(request):
-    equipamentos = list(Equipamento.objects.values(
-        'pat', 'numero_serie', 'descricao', 'setor', 'chamado', 'obs', 'status'
+    equipamentos = list(Equipamento.objects.order_by('-id').values(
+        'pat',
+        'numero_serie',
+        'descricao',
+        'tipo_movimentacao',
+        'setor_origem',
+        'setor_destino',
+        'setor',
+        'chamado',
+        'obs',
+        'status',
     ))
     conteudo_json = json.dumps(equipamentos, indent=4, ensure_ascii=False)
 
@@ -166,13 +253,11 @@ def importar_backup(request):
                     continue
 
                 pat, sn_extraido = _extrair_pat_e_sn(pat_bruto)
-                tipo = _limpar_celula_csv(row.get('Tipo', '')).lower()
-                origem = _limpar_celula_csv(row.get('Origem', ''))
-                destino = _limpar_celula_csv(row.get('Destino', ''))
-                setor = (
-                    f'{origem} > {destino}'[:80]
-                    if origem and destino
-                    else (destino or origem or 'SETIC')[:80]
+                tipo_csv = _limpar_celula_csv(row.get('Tipo', '')).lower()
+                tipo_mov = 'saida' if tipo_csv.startswith('sa') else 'entrada'
+                origem, destino, setor_combinado = _extrair_origem_destino(
+                    _limpar_celula_csv(row.get('Origem', '')),
+                    _limpar_celula_csv(row.get('Destino', '')),
                 )
 
                 chamado_bruto = _limpar_celula_csv(row.get('Chamado', ''))
@@ -184,7 +269,7 @@ def importar_backup(request):
 
                 if 'DEFEITO' in desc.upper() or 'SEM FONTE' in desc.upper():
                     status = 'manutencao'
-                elif tipo.startswith('sa'):
+                elif tipo_mov == 'saida':
                     status = 'em_uso'
                 else:
                     status = 'disponivel'
@@ -192,7 +277,10 @@ def importar_backup(request):
                 consolidados[pat] = {
                     'numero_serie': sn_extraido,
                     'descricao': desc,
-                    'setor': setor,
+                    'tipo_movimentacao': tipo_mov,
+                    'setor_origem': origem,
+                    'setor_destino': destino,
+                    'setor': setor_combinado,
                     'chamado': chamado,
                     'obs': '',
                     'status': status,
@@ -204,6 +292,9 @@ def importar_backup(request):
                     defaults={
                         'numero_serie': info['numero_serie'],
                         'descricao': info['descricao'],
+                        'tipo_movimentacao': info['tipo_movimentacao'],
+                        'setor_origem': info['setor_origem'],
+                        'setor_destino': info['setor_destino'],
                         'setor': info['setor'],
                         'chamado': info['chamado'],
                         'obs': info['obs'],
@@ -221,15 +312,25 @@ def importar_backup(request):
 
         if isinstance(dados, list):
             for item in dados:
+                status_item = item.get('status', 'disponivel')
+                tipo_mov = _normalizar_movimentacao(item.get('tipo_movimentacao'), status_item)
+                origem, destino, setor_combinado = _extrair_origem_destino(
+                    item.get('setor_origem', ''),
+                    item.get('setor_destino', ''),
+                    item.get('setor', ''),
+                )
                 Equipamento.objects.update_or_create(
                     pat=str(item['pat']).strip()[:30],
                     defaults={
                         'numero_serie': str(item.get('numero_serie', '')).strip()[:60],
                         'descricao': str(item['descricao']).strip()[:120],
-                        'setor': str(item['setor']).strip()[:80],
+                        'tipo_movimentacao': tipo_mov,
+                        'setor_origem': origem,
+                        'setor_destino': destino,
+                        'setor': setor_combinado,
                         'chamado': str(item.get('chamado', '')).strip()[:50],
                         'obs': str(item.get('obs', '')).strip()[:255],
-                        'status': item.get('status', 'disponivel'),
+                        'status': status_item,
                         'cadastrado_por': request.user,
                     },
                 )
@@ -256,9 +357,11 @@ def importar_backup(request):
 
                 movs_validas += 1
                 tipo = str(mov.get('tipo', 'E')).strip().upper()
-                origem = str(mov.get('origem', '')).strip()
-                destino = str(mov.get('destino', 'SETIC')).strip()
-                setor = f'{origem} > {destino}'[:80] if origem and destino else destino[:80]
+                tipo_mov = 'saida' if tipo == 'S' else 'entrada'
+                origem, destino, setor_combinado = _extrair_origem_destino(
+                    mov.get('origem', ''),
+                    mov.get('destino', 'SETIC'),
+                )
 
                 chamado_bruto = str(mov.get('chamado', '')).strip()
                 chamado = (
@@ -279,7 +382,7 @@ def importar_backup(request):
 
                     if 'DEFEITO' in desc.upper() or 'SEM FONTE' in desc.upper():
                         status = 'manutencao'
-                    elif tipo == 'S':
+                    elif tipo_mov == 'saida':
                         status = 'em_uso'
                     else:
                         status = 'disponivel'
@@ -287,7 +390,10 @@ def importar_backup(request):
                     consolidados[pat] = {
                         'numero_serie': sn_extraido,
                         'descricao': desc,
-                        'setor': setor,
+                        'tipo_movimentacao': tipo_mov,
+                        'setor_origem': origem,
+                        'setor_destino': destino,
+                        'setor': setor_combinado,
                         'chamado': chamado,
                         'obs': '',
                         'status': status,
@@ -299,6 +405,9 @@ def importar_backup(request):
                     defaults={
                         'numero_serie': info['numero_serie'],
                         'descricao': info['descricao'],
+                        'tipo_movimentacao': info['tipo_movimentacao'],
+                        'setor_origem': info['setor_origem'],
+                        'setor_destino': info['setor_destino'],
                         'setor': info['setor'],
                         'chamado': info['chamado'],
                         'obs': info['obs'],
@@ -394,15 +503,25 @@ def restaurar_backup_automatico(request, nome_arquivo):
             return JsonResponse({'erro': 'Formato de backup inválido.'}, status=400)
 
         for item in lista:
+            status_item = item.get('status', 'disponivel')
+            tipo_mov = _normalizar_movimentacao(item.get('tipo_movimentacao'), status_item)
+            origem, destino, setor_combinado = _extrair_origem_destino(
+                item.get('setor_origem', ''),
+                item.get('setor_destino', ''),
+                item.get('setor', ''),
+            )
             Equipamento.objects.update_or_create(
                 pat=str(item['pat']).strip()[:30],
                 defaults={
                     'numero_serie': str(item.get('numero_serie', '')).strip()[:60],
                     'descricao': str(item['descricao']).strip()[:120],
-                    'setor': str(item['setor']).strip()[:80],
+                    'tipo_movimentacao': tipo_mov,
+                    'setor_origem': origem,
+                    'setor_destino': destino,
+                    'setor': setor_combinado,
                     'chamado': str(item.get('chamado', '')).strip()[:50],
                     'obs': str(item.get('obs', '')).strip()[:255],
-                    'status': item.get('status', 'disponivel'),
+                    'status': status_item,
                     'cadastrado_por': request.user,
                 },
             )
@@ -420,6 +539,11 @@ STATUS_NOMES = {
     'disponivel': 'Disponível',
     'em_uso': 'Em uso',
     'manutencao': 'Manutenção',
+}
+
+MOVIMENTACAO_NOMES = {
+    'entrada': 'Entrada',
+    'saida': 'Saída',
 }
 
 
@@ -442,17 +566,23 @@ def _texto_pdf(valor):
 def _filtrar_equipamentos(request):
     busca = request.GET.get('busca', '').strip()
     status = request.GET.get('status', '').strip()
+    movimentacao = request.GET.get('movimentacao', '').strip()
 
-    qs = Equipamento.objects.select_related('cadastrado_por').all().order_by('pat')
+    qs = Equipamento.objects.select_related('cadastrado_por').all().order_by('-id')
 
     if status:
         qs = qs.filter(status=status)
+
+    if movimentacao:
+        qs = qs.filter(tipo_movimentacao=movimentacao)
 
     if busca:
         qs = qs.filter(
             Q(pat__icontains=busca) |
             Q(numero_serie__icontains=busca) |
             Q(descricao__icontains=busca) |
+            Q(setor_origem__icontains=busca) |
+            Q(setor_destino__icontains=busca) |
             Q(setor__icontains=busca) |
             Q(chamado__icontains=busca) |
             Q(obs__icontains=busca) |
@@ -555,7 +685,18 @@ def exportar_excel(request):
     ws['A1'].font = Font(bold=True, size=12)
     ws.append([])
 
-    cabecalhos = ['PAT', 'Nº de Série (S/N)', 'Descrição', 'Setor', 'Nº do Chamado', 'Observações', 'Status', 'Cadastrado por']
+    cabecalhos = [
+        'Movimentação',
+        'PAT',
+        'Nº de Série (S/N)',
+        'Descrição',
+        'Setor de Origem',
+        'Setor de Destino',
+        'Nº do Chamado',
+        'Observações',
+        'Status',
+        'Cadastrado por',
+    ]
     ws.append(cabecalhos)
 
     estilo_cabecalho = Font(bold=True, color='FFFFFF')
@@ -567,18 +708,32 @@ def exportar_excel(request):
         cell.alignment = Alignment(horizontal='left', vertical='center')
 
     for eq in equipamentos:
+        origem, destino, _ = _extrair_origem_destino(eq.setor_origem, eq.setor_destino, eq.setor)
         ws.append([
+            MOVIMENTACAO_NOMES.get(eq.tipo_movimentacao, 'Entrada'),
             eq.pat,
             eq.numero_serie or '-',
             eq.descricao,
-            eq.setor,
+            origem or '-',
+            destino or '-',
             eq.chamado or '-',
             eq.obs or '-',
             STATUS_NOMES.get(eq.status, eq.status),
             eq.cadastrado_por.username if eq.cadastrado_por else '-',
         ])
 
-    larguras = {'A': 15, 'B': 22, 'C': 32, 'D': 24, 'E': 16, 'F': 34, 'G': 15, 'H': 18}
+    larguras = {
+        'A': 15,
+        'B': 15,
+        'C': 22,
+        'D': 30,
+        'E': 26,
+        'F': 26,
+        'G': 16,
+        'H': 32,
+        'I': 15,
+        'J': 18,
+    }
     for coluna, largura in larguras.items():
         ws.column_dimensions[coluna].width = largura
 
@@ -595,8 +750,11 @@ def exportar_pdf(request):
     equipamentos = _filtrar_equipamentos(request)
     busca = request.GET.get('busca', '').strip()
     status = request.GET.get('status', '').strip()
+    movimentacao = request.GET.get('movimentacao', '').strip()
 
     partes_filtro = []
+    if movimentacao:
+        partes_filtro.append(f"Movimentação: {MOVIMENTACAO_NOMES.get(movimentacao, movimentacao)}")
     if status:
         partes_filtro.append(f"Status: {STATUS_NOMES.get(status, status)}")
     if busca:
@@ -614,12 +772,12 @@ def exportar_pdf(request):
     pdf.set_auto_page_break(auto=True, margin=16)
     pdf.add_page()
 
-    pdf.set_font('Helvetica', '', 8.5)
+    pdf.set_font('Helvetica', '', 8)
     pdf.set_draw_color(203, 213, 225)
 
     opcoes_tabela = {
-        'col_widths': (24, 32, 60, 46, 28, 57, 30),
-        'text_align': ('LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'CENTER'),
+        'col_widths': (18, 22, 28, 46, 36, 36, 22, 43, 26),
+        'text_align': ('CENTER', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'CENTER'),
         'borders_layout': 'HORIZONTAL_LINES',
     }
 
@@ -635,15 +793,18 @@ def exportar_pdf(request):
 
     with pdf.table(**opcoes_tabela) as tabela:
         linha_topo = tabela.row()
-        for titulo in ['PAT', 'S/N', 'Descrição', 'Setor', 'Chamado', 'Observações', 'Status']:
+        for titulo in ['Tipo', 'PAT', 'S/N', 'Descrição', 'Origem', 'Destino', 'Chamado', 'Observações', 'Status']:
             linha_topo.cell(titulo)
 
         for eq in equipamentos:
+            origem, destino, _ = _extrair_origem_destino(eq.setor_origem, eq.setor_destino, eq.setor)
             linha = tabela.row()
+            linha.cell(_texto_pdf(MOVIMENTACAO_NOMES.get(eq.tipo_movimentacao, 'Entrada')))
             linha.cell(_texto_pdf(eq.pat))
             linha.cell(_texto_pdf(eq.numero_serie or '-'))
             linha.cell(_texto_pdf(eq.descricao))
-            linha.cell(_texto_pdf(eq.setor))
+            linha.cell(_texto_pdf(origem or '-'))
+            linha.cell(_texto_pdf(destino or '-'))
             linha.cell(_texto_pdf(eq.chamado or '-'))
             linha.cell(_texto_pdf(eq.obs or '-'))
             linha.cell(_texto_pdf(STATUS_NOMES.get(eq.status, eq.status)))

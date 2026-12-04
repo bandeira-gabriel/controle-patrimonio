@@ -10,16 +10,106 @@ function escJs(texto) {
     return String(texto || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
+function obterOrigemDestino(item) {
+    let origem = (item.setor_origem || '').trim();
+    let destino = (item.setor_destino || '').trim();
+    const setor = (item.setor || '').trim();
+
+    if (!origem && !destino && setor) {
+        if (setor.includes(' > ')) {
+            const partes = setor.split(' > ');
+            origem = partes[0].trim();
+            destino = partes.slice(1).join(' > ').trim();
+        } else {
+            destino = setor;
+        }
+    }
+
+    return { origem, destino };
+}
+
+function obterTipoMovimentacao(item) {
+    if (item.tipo_movimentacao === 'saida' || item.tipo_movimentacao === 'entrada') {
+        return item.tipo_movimentacao;
+    }
+    return item.status === 'em_uso' ? 'saida' : 'entrada';
+}
+
+function aoMudarTipoMovimentacao() {
+    const tipo = document.getElementById('tipo_movimentacao').value;
+    const campoOrigem = document.getElementById('setor_origem');
+    const campoDestino = document.getElementById('setor_destino');
+
+    if (tipo === 'saida') {
+        campoOrigem.placeholder = 'Ex: SETIC';
+        campoDestino.placeholder = 'Ex: Vara Cível / Fórum';
+    } else {
+        campoOrigem.placeholder = 'Ex: Fórum Eleitoral';
+        campoDestino.placeholder = 'Ex: SETIC';
+    }
+}
+
+function configurarNavegacaoLeitor() {
+    // Fluxo da pistola leitora de código de barras e teclado:
+    // PAT (bipe/Enter) -> S/N (bipe/Enter) -> Descrição -> Origem -> Destino -> Chamado -> Obs -> Salva e volta ao PAT
+    const sequencia = [
+        { id: 'pat', proximo: 'numero_serie', exigirPreenchido: true },
+        { id: 'numero_serie', proximo: 'descricao', exigirPreenchido: false },
+        { id: 'descricao', proximo: 'setor_origem', exigirPreenchido: true },
+        { id: 'setor_origem', proximo: 'setor_destino', exigirPreenchido: false },
+        { id: 'setor_destino', proximo: 'chamado', exigirPreenchido: true },
+        { id: 'chamado', proximo: 'obs', exigirPreenchido: false },
+        { id: 'obs', proximo: null, exigirPreenchido: false }
+    ];
+
+    sequencia.forEach(passo => {
+        const el = document.getElementById(passo.id);
+        if (!el) return;
+
+        el.addEventListener('keydown', function (e) {
+            // Ctrl + Enter salva de qualquer campo imediatamente
+            if (e.key === 'Enter' && e.ctrlKey) {
+                e.preventDefault();
+                salvar();
+                return;
+            }
+
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (passo.exigirPreenchido && el.value.trim() === '') {
+                    el.focus();
+                    return;
+                }
+
+                if (passo.proximo) {
+                    const proxEl = document.getElementById(passo.proximo);
+                    if (proxEl) {
+                        proxEl.focus();
+                        if (typeof proxEl.select === 'function') {
+                            proxEl.select();
+                        }
+                    }
+                } else {
+                    salvar();
+                }
+            }
+        });
+    });
+}
+
 function prepararEdicao(id) {
     const item = todosEquipamentos.find(eq => eq.id === id);
     if (!item) return;
 
     idEmEdicao = id;
+    const { origem, destino } = obterOrigemDestino(item);
 
     document.getElementById('pat').value = item.pat || '';
     document.getElementById('numero_serie').value = item.numero_serie || '';
     document.getElementById('descricao').value = item.descricao || '';
-    document.getElementById('setor').value = item.setor || '';
+    document.getElementById('tipo_movimentacao').value = obterTipoMovimentacao(item);
+    document.getElementById('setor_origem').value = origem;
+    document.getElementById('setor_destino').value = destino;
     document.getElementById('chamado').value = item.chamado || '';
     document.getElementById('obs').value = item.obs || '';
 
@@ -37,15 +127,18 @@ function prepararEdicao(id) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function cancelarEdicao() {
+function cancelarEdicao(focarPat = false) {
     idEmEdicao = null;
 
     document.getElementById('pat').value = '';
     document.getElementById('numero_serie').value = '';
     document.getElementById('descricao').value = '';
-    document.getElementById('setor').value = '';
+    document.getElementById('tipo_movimentacao').value = 'entrada';
+    document.getElementById('setor_origem').value = '';
+    document.getElementById('setor_destino').value = '';
     document.getElementById('chamado').value = '';
     document.getElementById('obs').value = '';
+    aoMudarTipoMovimentacao();
 
     const grupoCadastrado = document.getElementById('grupo-cadastrado-por');
     const campoCadastrado = document.getElementById('cadastrado_por_info');
@@ -57,6 +150,11 @@ function cancelarEdicao() {
     document.getElementById('titulo-form').innerText = 'Cadastro de Equipamento';
     document.getElementById('btn-salvar').innerText = 'Cadastrar';
     document.getElementById('btn-cancelar').style.display = 'none';
+
+    if (focarPat) {
+        const patInput = document.getElementById('pat');
+        if (patInput) patInput.focus();
+    }
 }
 
 // READ (GET)
@@ -113,19 +211,27 @@ function irParaPagina(pagina, rolarParaTabela = false) {
 function renderizarTabela() {
     const termo = document.getElementById('busca').value.toLowerCase().trim();
     const statusEscolhido = document.getElementById('filtro-status').value;
+    const movEscolhida = document.getElementById('filtro-movimentacao').value;
     const tbody = document.getElementById('tabela');
 
     const filtrados = todosEquipamentos.filter(item => {
         const bateStatus = statusEscolhido === '' || item.status === statusEscolhido;
         if (!bateStatus) return false;
 
+        const tipoItem = obterTipoMovimentacao(item);
+        const bateMov = movEscolhida === '' || tipoItem === movEscolhida;
+        if (!bateMov) return false;
+
         if (termo === '') return true;
 
+        const { origem, destino } = obterOrigemDestino(item);
         const textoItem = [
+            tipoItem === 'saida' ? 'saída saida' : 'entrada',
             item.pat,
             item.numero_serie,
             item.descricao,
-            item.setor,
+            origem,
+            destino,
             item.chamado,
             item.obs
         ].join(' ').toLowerCase();
@@ -146,18 +252,26 @@ function renderizarTabela() {
     tbody.innerHTML = '';
 
     if (itensPagina.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 20px; opacity: 0.75;">Nenhum equipamento encontrado para o filtro selecionado.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 20px; opacity: 0.75;">Nenhum equipamento encontrado para o filtro selecionado.</td></tr>';
         renderizarPaginacao(0, 1, 0, 0);
         return;
     }
 
     itensPagina.forEach(item => {
+        const { origem, destino } = obterOrigemDestino(item);
+        const tipoMov = obterTipoMovimentacao(item);
+        const badgeMov = tipoMov === 'saida'
+            ? '<span class="badge-mov badge-saida">Saída</span>'
+            : '<span class="badge-mov badge-entrada">Entrada</span>';
+
         tbody.innerHTML += `
             <tr data-status="${item.status}">
+                <td>${badgeMov}</td>
                 <td>${item.pat}</td>
                 <td>${item.numero_serie || '-'}</td>
                 <td>${item.descricao}</td>
-                <td>${item.setor}</td>
+                <td>${origem || '-'}</td>
+                <td>${destino || '-'}</td>
                 <td>${item.chamado || '-'}</td>
                 <td>${item.obs || '-'}</td>
                 <td class="col-status">
@@ -243,17 +357,25 @@ function renderizarPaginacao(totalFiltrados, totalPaginas, inicioExibido, fimExi
 
 // CREATE (POST) e UPDATE COMPLETO (PUT)
 async function salvar() {
+    const tipoMov = document.getElementById('tipo_movimentacao').value;
     const dados = {
         pat: document.getElementById('pat').value,
         numero_serie: document.getElementById('numero_serie').value,
         descricao: document.getElementById('descricao').value,
-        setor: document.getElementById('setor').value,
+        tipo_movimentacao: tipoMov,
+        setor_origem: document.getElementById('setor_origem').value,
+        setor_destino: document.getElementById('setor_destino').value,
         chamado: document.getElementById('chamado').value,
         obs: document.getElementById('obs').value
     };
 
-    const url = idEmEdicao === null ? API : API + idEmEdicao + '/';
-    const metodo = idEmEdicao === null ? 'POST' : 'PUT';
+    const eraNovoCadastro = idEmEdicao === null;
+    if (eraNovoCadastro) {
+        dados.status = tipoMov === 'saida' ? 'em_uso' : 'disponivel';
+    }
+
+    const url = eraNovoCadastro ? API : API + idEmEdicao + '/';
+    const metodo = eraNovoCadastro ? 'POST' : 'PUT';
 
     const resp = await fetch(url, {
         method: metodo,
@@ -265,8 +387,8 @@ async function salvar() {
     });
 
     if (resp.ok) {
-        cancelarEdicao();
-        carregar(false);
+        cancelarEdicao(true);
+        carregar(eraNovoCadastro);
     } else {
         const resultado = await resp.json();
         alert('Erro: ' + resultado.erro);
@@ -301,7 +423,11 @@ async function apagar(id, pat) {
     carregar(false);
 }
 
-carregar(true);
+configurarNavegacaoLeitor();
+carregar(true).then(() => {
+    const patInput = document.getElementById('pat');
+    if (patInput) patInput.focus();
+});
 
 async function restaurarBackup() {
     const input = document.getElementById('input-backup');
@@ -339,10 +465,12 @@ async function restaurarBackup() {
 function baixarRelatorio(formato) {
     const busca = document.getElementById('busca').value.trim();
     const status = document.getElementById('filtro-status').value;
+    const movimentacao = document.getElementById('filtro-movimentacao').value;
 
     const params = new URLSearchParams();
     if (busca) params.append('busca', busca);
     if (status) params.append('status', status);
+    if (movimentacao) params.append('movimentacao', movimentacao);
 
     const queryString = params.toString();
     const url = `/api/relatorios/${formato}/` + (queryString ? `?${queryString}` : '');

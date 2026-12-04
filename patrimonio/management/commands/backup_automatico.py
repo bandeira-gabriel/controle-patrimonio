@@ -20,8 +20,17 @@ class Command(BaseCommand):
         caminho = pasta / nome_arquivo
 
         equipamentos = list(
-            Equipamento.objects.order_by("pat").values(
-                "pat", "numero_serie", "descricao", "setor", "chamado", "obs", "status"
+            Equipamento.objects.order_by("-id").values(
+                "pat",
+                "numero_serie",
+                "descricao",
+                "tipo_movimentacao",
+                "setor_origem",
+                "setor_destino",
+                "setor",
+                "chamado",
+                "obs",
+                "status",
             )
         )
 

@@ -114,23 +114,45 @@
             </div>
 
             <div class="panel-card">
-                <h2 id="titulo-form" class="panel-title">Cadastro de Equipamento</h2>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+                    <h2 id="titulo-form" class="panel-title" style="margin-bottom: 0;">Cadastro de Equipamento</h2>
+                    <span style="font-size: 0.8rem; color: #64748b;">
+                        Leitor de código: bipe <strong>PAT</strong> &rarr; <strong>S/N</strong> &rarr; <strong>Descrição</strong> (Enter avança e salva)
+                    </span>
+                </div>
+
+                <!-- LINHA 1: Leitura rápida (PAT -> S/N -> Descrição) + Movimentação -->
                 <div class="form-row">
                     <div class="form-group">
                         <label for="pat">PAT</label>
-                        <input type="text" id="pat" placeholder="Ex: 009988">
+                        <input type="text" id="pat" placeholder="Bipe ou digite o PAT" autocomplete="off">
                     </div>
                     <div class="form-group">
                         <label for="numero_serie">Nº de Série (S/N)</label>
-                        <input type="text" id="numero_serie" placeholder="Opcional">
+                        <input type="text" id="numero_serie" placeholder="Bipe ou digite o S/N" autocomplete="off">
                     </div>
                     <div class="form-group form-group-wide">
                         <label for="descricao">Descrição</label>
-                        <input type="text" id="descricao" placeholder="Ex: Monitor Dell">
+                        <input type="text" id="descricao" placeholder="Ex: Monitor Dell, Desktop...">
                     </div>
-                    <div class="form-group">
-                        <label for="setor">Setor</label>
-                        <input type="text" id="setor" placeholder="Ex: TI">
+                    <div class="form-group" style="min-width: 145px;">
+                        <label for="tipo_movimentacao">Movimentação</label>
+                        <select id="tipo_movimentacao" onchange="aoMudarTipoMovimentacao()">
+                            <option value="entrada" selected>Entrada</option>
+                            <option value="saida">Saída</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- LINHA 2: Origem (de onde veio) -> Destino (para onde foi) + Chamado -->
+                <div class="form-row" style="margin-top: 12px;">
+                    <div class="form-group form-group-wide">
+                        <label for="setor_origem">Setor de Origem (De onde veio)</label>
+                        <input type="text" id="setor_origem" list="lista-setores" placeholder="Ex: Fórum Eleitoral">
+                    </div>
+                    <div class="form-group form-group-wide">
+                        <label for="setor_destino">Setor de Destino (Para onde foi)</label>
+                        <input type="text" id="setor_destino" list="lista-setores" placeholder="Ex: SETIC">
                     </div>
                     <div class="form-group">
                         <label for="chamado">Nº do chamado</label>
@@ -138,6 +160,7 @@
                     </div>
                 </div>
 
+                <!-- LINHA 3: Observações + Cadastrado por (em edição) + Botões -->
                 <div class="form-row" style="margin-top: 12px;">
                     <div class="form-group form-group-wide" style="flex: 1;">
                         <label for="obs">Observações (cabo, fonte, peça faltando...)</label>
@@ -152,6 +175,17 @@
                         <button type="button" id="btn-cancelar" class="btn btn-secondary" onclick="cancelarEdicao()" style="display: none;">Cancelar</button>
                     </div>
                 </div>
+
+                <datalist id="lista-setores">
+                    <option value="SETIC">
+                    <option value="GESER">
+                    <option value="FÓRUM ELEITORAL">
+                    <option value="FÓRUM CÍVEL">
+                    <option value="FÓRUM CRIMINAL">
+                    <option value="CIDADE DA JUSTIÇA">
+                    <option value="ALMOXARIFADO">
+                    <option value="DEPÓSITO">
+                </datalist>
             </div>
 
             <div id="card-lista-banco" class="panel-card">
@@ -161,8 +195,13 @@
 
                 <div class="filtros">
                     <div class="search-wrapper">
-                        <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, S/N, descrição, setor ou observação...">
+                        <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, S/N, descrição, origem, destino ou observação...">
                     </div>
+                    <select id="filtro-movimentacao" onchange="filtrar()">
+                        <option value="">Entradas e Saídas</option>
+                        <option value="entrada">Somente Entradas</option>
+                        <option value="saida">Somente Saídas</option>
+                    </select>
                     <select id="filtro-status" onchange="filtrar()">
                         <option value="">Todos os status</option>
                         <option value="disponivel">Disponível</option>
@@ -182,10 +221,12 @@
                     <table>
                         <thead>
                             <tr>
+                                <th>Tipo</th>
                                 <th>PAT</th>
                                 <th>S/N</th>
                                 <th>Descrição</th>
-                                <th>Setor</th>
+                                <th>Origem (Veio de)</th>
+                                <th>Destino (Foi para)</th>
                                 <th>Chamado</th>
                                 <th>Observações</th>
                                 <th class="col-status">Status</th>
@@ -208,8 +249,13 @@
 
                 <div class="filtros" style="margin-bottom: 24px;">
                     <div class="search-wrapper">
-                        <input type="text" id="rel-busca" placeholder="Filtrar por PAT, S/N, descrição, setor ou observação (opcional)...">
+                        <input type="text" id="rel-busca" placeholder="Filtrar por PAT, S/N, descrição, origem, destino ou observação (opcional)...">
                     </div>
+                    <select id="rel-movimentacao">
+                        <option value="">Entradas e Saídas</option>
+                        <option value="entrada">Somente Entradas</option>
+                        <option value="saida">Somente Saídas</option>
+                    </select>
                     <select id="rel-status">
                         <option value="">Todos os status</option>
                         <option value="disponivel">Disponível</option>
@@ -312,6 +358,7 @@
             });
             if (aba === 'relatorios') {
                 document.getElementById('rel-busca').value = document.getElementById('busca').value;
+                document.getElementById('rel-movimentacao').value = document.getElementById('filtro-movimentacao').value;
                 document.getElementById('rel-status').value = document.getElementById('filtro-status').value;
             }
             if (aba === 'backup') {
@@ -321,6 +368,7 @@
 
         function gerarRelatorio(tipo) {
             document.getElementById('busca').value = document.getElementById('rel-busca').value;
+            document.getElementById('filtro-movimentacao').value = document.getElementById('rel-movimentacao').value;
             document.getElementById('filtro-status').value = document.getElementById('rel-status').value;
             filtrar();
             baixarRelatorio(tipo);
