@@ -21,7 +21,7 @@ class Command(BaseCommand):
 
         equipamentos = list(
             Equipamento.objects.order_by("pat").values(
-                "pat", "descricao", "setor", "chamado", "status"
+                "pat", "numero_serie", "descricao", "setor", "chamado", "status"
             )
         )
 
@@ -30,7 +30,6 @@ class Command(BaseCommand):
             encoding="utf-8",
         )
 
-        # Mantém apenas os 30 backups automáticos mais recentes
         arquivos = sorted(
             pasta.glob("backup_auto_*.json"),
             key=lambda f: f.stat().st_mtime,

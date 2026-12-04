@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+
 class Equipamento(models.Model):
     STATUS_OPCOES = [
         ('estoque', 'Em Estoque'),
@@ -9,6 +10,7 @@ class Equipamento(models.Model):
     ]
 
     pat = models.CharField("Número PAT", max_length=30, unique=True)
+    numero_serie = models.CharField("Número de Série (S/N)", max_length=60, blank=True, default='')
     descricao = models.CharField("Descrição", max_length=120)
     setor = models.CharField("Setor / Unidade", max_length=80)
     chamado = models.CharField(max_length=50, blank=True, default='')

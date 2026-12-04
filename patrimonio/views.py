@@ -27,7 +27,7 @@ def pagina_teste(request):
 def equipamentos_api(request):
     if request.method == 'GET':
         equipamentos = list(Equipamento.objects.values(
-            'id', 'pat', 'descricao', 'setor', 'chamado', 'status', 'cadastrado_por__username'
+            'id', 'pat', 'numero_serie', 'descricao', 'setor', 'chamado', 'status', 'cadastrado_por__username'
         ))
         return JsonResponse(equipamentos, safe=False)
 
@@ -35,10 +35,11 @@ def equipamentos_api(request):
         try:
             dados = json.loads(request.body)
             novo = Equipamento.objects.create(
-                pat=dados['pat'].strip(),
-                descricao=dados['descricao'].strip(),
-                setor=dados['setor'].strip(),
-                chamado=dados.get('chamado', '').strip(),
+                pat=dados['pat'].strip()[:30],
+                numero_serie=dados.get('numero_serie', '').strip()[:60],
+                descricao=dados['descricao'].strip()[:120],
+                setor=dados['setor'].strip()[:80],
+                chamado=dados.get('chamado', '').strip()[:50],
                 cadastrado_por=request.user
             )
             return JsonResponse({'id': novo.id, 'mensagem': 'Criado!'}, status=201)
@@ -55,6 +56,7 @@ def equipamento_detalhe(request, id):
         try:
             dados = json.loads(request.body)
             item.pat = dados.get('pat', item.pat)
+            item.numero_serie = dados.get('numero_serie', item.numero_serie)
             item.descricao = dados.get('descricao', item.descricao)
             item.setor = dados.get('setor', item.setor)
             item.chamado = dados.get('chamado', item.chamado)
@@ -82,7 +84,7 @@ def _pasta_backups_auto():
 @login_required
 def exportar_backup(request):
     equipamentos = list(Equipamento.objects.values(
-        'pat', 'descricao', 'setor', 'chamado', 'status'
+        'pat', 'numero_serie', 'descricao', 'setor', 'chamado', 'status'
     ))
     conteudo_json = json.dumps(equipamentos, indent=4, ensure_ascii=False)
 
@@ -101,23 +103,97 @@ def importar_backup(request):
         return JsonResponse({'erro': 'Nenhum arquivo JSON enviado.'}, status=400)
 
     try:
-        lista = json.load(arquivo)
-        if not isinstance(lista, list):
-            return JsonResponse({'erro': 'Formato de backup inválido.'}, status=400)
+        dados = json.load(arquivo)
 
-        for item in lista:
-            Equipamento.objects.update_or_create(
-                pat=str(item['pat']).strip(),
-                defaults={
-                    'descricao': str(item['descricao']).strip(),
-                    'setor': str(item['setor']).strip(),
-                    'chamado': str(item.get('chamado', '')).strip(),
-                    'status': item.get('status', 'disponivel'),
-                    'cadastrado_por': request.user
-                }
+        # CASO 1: Formato atual do sistema Django (lista direta de equipamentos)
+        if isinstance(dados, list):
+            for item in dados:
+                Equipamento.objects.update_or_create(
+                    pat=str(item['pat']).strip()[:30],
+                    defaults={
+                        'numero_serie': str(item.get('numero_serie', '')).strip()[:60],
+                        'descricao': str(item['descricao']).strip()[:120],
+                        'setor': str(item['setor']).strip()[:80],
+                        'chamado': str(item.get('chamado', '')).strip()[:50],
+                        'status': item.get('status', 'disponivel'),
+                        'cadastrado_por': request.user,
+                    },
+                )
+            return JsonResponse({'mensagem': f'{len(dados)} equipamentos restaurados com sucesso!'})
+
+        # CASO 2: Formato legado com histórico de movimentações ({"movs": [...]})
+        if isinstance(dados, dict) and isinstance(dados.get('movs'), list):
+            movs_ordenadas = sorted(
+                dados['movs'],
+                key=lambda m: (m.get('seq', 0), m.get('criado', '')),
             )
+            protocolos_vistos = set()
+            consolidados = {}
+            movs_validas = 0
 
-        return JsonResponse({'mensagem': f'{len(lista)} equipamentos restaurados com sucesso!'})
+            for mov in movs_ordenadas:
+                if mov.get('cancelada'):
+                    continue
+
+                protocolo = str(mov.get('protocolo', '')).strip()
+                if protocolo and protocolo in protocolos_vistos:
+                    continue
+                if protocolo:
+                    protocolos_vistos.add(protocolo)
+
+                movs_validas += 1
+                tipo = str(mov.get('tipo', 'E')).strip().upper()
+                destino = str(mov.get('destino', 'SETIC')).strip()[:80]
+                chamado_bruto = str(mov.get('chamado', '')).strip()
+                chamado = (
+                    ''
+                    if chamado_bruto.upper() in {'N/T', 'N\\T', 'NAO IDENTIFICADO', 'NÃO IDENTIFICADO', '?'}
+                    else chamado_bruto[:50]
+                )
+
+                for item in mov.get('itens', []):
+                    pat = str(item.get('pat', '')).strip()[:30]
+                    desc = str(item.get('desc', '')).strip()[:120]
+                    if not pat:
+                        continue
+
+                    sn_extraido = str(item.get('sn', item.get('numero_serie', ''))).strip()[:60]
+                    if not sn_extraido and pat.upper().startswith('S/N'):
+                        sn_extraido = pat[3:].strip(' :.-')[:60]
+
+                    if 'DEFEITO' in desc.upper():
+                        status = 'manutencao'
+                    elif tipo == 'S':
+                        status = 'em_uso'
+                    else:
+                        status = 'disponivel'
+
+                    consolidados[pat] = {
+                        'numero_serie': sn_extraido,
+                        'descricao': desc,
+                        'setor': destino,
+                        'chamado': chamado,
+                        'status': status,
+                    }
+
+            for pat, info in consolidados.items():
+                Equipamento.objects.update_or_create(
+                    pat=pat,
+                    defaults={
+                        'numero_serie': info['numero_serie'],
+                        'descricao': info['descricao'],
+                        'setor': info['setor'],
+                        'chamado': info['chamado'],
+                        'status': info['status'],
+                        'cadastrado_por': request.user,
+                    },
+                )
+
+            return JsonResponse({
+                'mensagem': f'{len(consolidados)} equipamentos importados com sucesso (de {movs_validas} movimentações válidas)!'
+            })
+
+        return JsonResponse({'erro': 'Formato de backup inválido.'}, status=400)
     except Exception as erro:
         return JsonResponse({'erro': f'Falha ao ler o backup: {str(erro)}'}, status=400)
 
@@ -201,11 +277,12 @@ def restaurar_backup_automatico(request, nome_arquivo):
 
         for item in lista:
             Equipamento.objects.update_or_create(
-                pat=str(item['pat']).strip(),
+                pat=str(item['pat']).strip()[:30],
                 defaults={
-                    'descricao': str(item['descricao']).strip(),
-                    'setor': str(item['setor']).strip(),
-                    'chamado': str(item.get('chamado', '')).strip(),
+                    'numero_serie': str(item.get('numero_serie', '')).strip()[:60],
+                    'descricao': str(item['descricao']).strip()[:120],
+                    'setor': str(item['setor']).strip()[:80],
+                    'chamado': str(item.get('chamado', '')).strip()[:50],
                     'status': item.get('status', 'disponivel'),
                     'cadastrado_por': request.user,
                 },
@@ -239,6 +316,7 @@ def _filtrar_equipamentos(request):
     if busca:
         qs = qs.filter(
             Q(pat__icontains=busca) |
+            Q(numero_serie__icontains=busca) |
             Q(descricao__icontains=busca) |
             Q(setor__icontains=busca) |
             Q(chamado__icontains=busca) |
@@ -261,7 +339,7 @@ def exportar_excel(request):
     ws['A1'].font = Font(bold=True, size=12)
     ws.append([])
 
-    cabecalhos = ['PAT', 'Descrição', 'Setor', 'Nº do Chamado', 'Status', 'Cadastrado por']
+    cabecalhos = ['PAT', 'Nº de Série (S/N)', 'Descrição', 'Setor', 'Nº do Chamado', 'Status', 'Cadastrado por']
     ws.append(cabecalhos)
 
     estilo_cabecalho = Font(bold=True, color='FFFFFF')
@@ -275,6 +353,7 @@ def exportar_excel(request):
     for eq in equipamentos:
         ws.append([
             eq.pat,
+            eq.numero_serie or '-',
             eq.descricao,
             eq.setor,
             eq.chamado or '-',
@@ -282,7 +361,7 @@ def exportar_excel(request):
             eq.cadastrado_por.username if eq.cadastrado_por else '-',
         ])
 
-    larguras = {'A': 16, 'B': 38, 'C': 22, 'D': 18, 'E': 16, 'F': 20}
+    larguras = {'A': 15, 'B': 22, 'C': 36, 'D': 22, 'E': 16, 'F': 15, 'G': 18}
     for coluna, largura in larguras.items():
         ws.column_dimensions[coluna].width = largura
 
@@ -312,17 +391,18 @@ def exportar_pdf(request):
 
     pdf.set_font('Helvetica', '', 9)
     with pdf.table(
-        col_widths=(30, 85, 45, 37, 40, 40),
-        text_align=('LEFT', 'LEFT', 'LEFT', 'LEFT', 'CENTER', 'LEFT'),
+        col_widths=(26, 36, 72, 42, 33, 34, 34),
+        text_align=('LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'CENTER', 'LEFT'),
         borders_layout='HORIZONTAL_LINES',
     ) as tabela:
         linha_topo = tabela.row()
-        for titulo in ['PAT', 'Descrição', 'Setor', 'Nº do Chamado', 'Status', 'Cadastrado por']:
+        for titulo in ['PAT', 'S/N', 'Descrição', 'Setor', 'Nº do Chamado', 'Status', 'Cadastrado por']:
             linha_topo.cell(titulo)
 
         for eq in equipamentos:
             linha = tabela.row()
             linha.cell(eq.pat)
+            linha.cell(eq.numero_serie or '-')
             linha.cell(eq.descricao)
             linha.cell(eq.setor)
             linha.cell(eq.chamado or '-')
