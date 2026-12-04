@@ -197,3 +197,69 @@ function prepararEdicao(id, pat, descricao, setor, chamado) {
 
             window.location.href = url;
         }
+
+        async function carregarBackupsAutomaticos() {
+         const tbody = document.getElementById('tabela-backups-auto');
+         const infoUltimo = document.getElementById('info-ultimo-backup');
+         if (!tbody) return;
+
+         const resp = await fetch('/api/backup/automaticos/');
+         if (!resp.ok) return;
+         const dados = await resp.json();
+
+         infoUltimo.innerText = dados.ultimo_backup;
+         tbody.innerHTML = '';
+
+         if (dados.arquivos.length === 0) {
+             tbody.innerHTML = '<tr><td colspan="5">Nenhum backup automático gerado ainda. Clique em "Gerar Cópia Automática Agora" ou aguarde às 15h00.</td></tr>';
+             return;
+         }
+
+         dados.arquivos.forEach(arq => {
+             tbody.innerHTML += `
+                 <tr>
+                     <td>${arq.data_hora}</td>
+                     <td><code>${arq.nome}</code></td>
+                     <td>${arq.total_itens} equipamento(s)</td>
+                     <td>${arq.tamanho_kb} KB</td>
+                     <td>
+                         <a href="/api/backup/automaticos/baixar/${arq.nome}/" class="btn btn-secondary" style="text-decoration: none; padding: 4px 10px; font-size: 13px;">Baixar</a>
+                         <button type="button" onclick="restaurarBackupAuto('${arq.nome}')" style="padding: 4px 10px; font-size: 13px;">Restaurar</button>
+                     </td>
+                 </tr>
+             `;
+         });
+     }
+
+     async function executarBackupAutoAgora() {
+         const resp = await fetch('/api/backup/automaticos/executar/', {
+             method: 'POST',
+             headers: { 'X-CSRFToken': CSRF }
+         });
+         const resultado = await resp.json();
+         if (resp.ok) {
+             alert(resultado.mensagem);
+             carregarBackupsAutomaticos();
+         } else {
+             alert('Erro: ' + (resultado.erro || 'Falha ao gerar backup.'));
+         }
+     }
+
+     async function restaurarBackupAuto(nomeArquivo) {
+         if (!confirm(`Deseja restaurar os equipamentos salvos em "${nomeArquivo}"?`)) {
+             return;
+         }
+         const resp = await fetch(`/api/backup/automaticos/restaurar/${nomeArquivo}/`, {
+             method: 'POST',
+             headers: { 'X-CSRFToken': CSRF }
+         });
+         const resultado = await resp.json();
+         if (resp.ok) {
+             alert(resultado.mensagem);
+             carregar();
+         } else {
+             alert('Erro: ' + resultado.erro);
+         }
+     }
+
+     carregarBackupsAutomaticos();

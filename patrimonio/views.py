@@ -1,6 +1,11 @@
 # BLOCO 1: Imports
 import json
+import re
 from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+from django.conf import settings
+from django.core.management import call_command
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
@@ -64,7 +69,16 @@ def equipamento_detalhe(request, id):
         return JsonResponse({'mensagem': 'Excluído!'})
 
 
-# BLOCO 5: Backup e Restauração em JSON
+# BLOCO 5: Backup e Restauração em JSON (Manual e Automático)
+PADRAO_BACKUP_AUTO = re.compile(r'^backup_auto_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json$')
+
+
+def _pasta_backups_auto():
+    pasta = Path(settings.BASE_DIR) / 'backups_automaticos'
+    pasta.mkdir(parents=True, exist_ok=True)
+    return pasta
+
+
 @login_required
 def exportar_backup(request):
     equipamentos = list(Equipamento.objects.values(
@@ -106,6 +120,102 @@ def importar_backup(request):
         return JsonResponse({'mensagem': f'{len(lista)} equipamentos restaurados com sucesso!'})
     except Exception as erro:
         return JsonResponse({'erro': f'Falha ao ler o backup: {str(erro)}'}, status=400)
+
+
+@login_required
+def listar_backups_automaticos(request):
+    pasta = _pasta_backups_auto()
+    fuso_acre = ZoneInfo('America/Rio_Branco')
+    arquivos = sorted(
+        pasta.glob('backup_auto_*.json'),
+        key=lambda f: f.stat().st_mtime,
+        reverse=True,
+    )
+
+    lista = []
+    for arq in arquivos:
+        stat = arq.stat()
+        dt_local = datetime.fromtimestamp(stat.st_mtime, tz=fuso_acre)
+        try:
+            dados = json.loads(arq.read_text(encoding='utf-8'))
+            qtd_itens = len(dados) if isinstance(dados, list) else 0
+        except Exception:
+            qtd_itens = 0
+
+        lista.append({
+            'nome': arq.name,
+            'data_hora': dt_local.strftime('%d/%m/%Y %H:%M:%S'),
+            'tamanho_kb': round(stat.st_size / 1024, 1),
+            'total_itens': qtd_itens,
+        })
+
+    return JsonResponse({
+        'horario_agendado': '15:00 (Horário do Acre)',
+        'ultimo_backup': lista[0]['data_hora'] if lista else 'Nenhum gerado ainda',
+        'arquivos': lista,
+    })
+
+
+@login_required
+def executar_backup_automatico_agora(request):
+    if request.method != 'POST':
+        return JsonResponse({'erro': 'Método não permitido.'}, status=405)
+
+    call_command('backup_automatico')
+    return JsonResponse({'mensagem': 'Cópia de segurança gerada com sucesso!'})
+
+
+@login_required
+def baixar_backup_automatico(request, nome_arquivo):
+    if not PADRAO_BACKUP_AUTO.match(nome_arquivo):
+        return JsonResponse({'erro': 'Nome de arquivo inválido.'}, status=400)
+
+    caminho = _pasta_backups_auto() / nome_arquivo
+    if not caminho.exists():
+        return JsonResponse({'erro': 'Arquivo não encontrado.'}, status=404)
+
+    resposta = HttpResponse(
+        caminho.read_text(encoding='utf-8'),
+        content_type='application/json; charset=utf-8',
+    )
+    resposta['Content-Disposition'] = f'attachment; filename="{nome_arquivo}"'
+    return resposta
+
+
+@login_required
+def restaurar_backup_automatico(request, nome_arquivo):
+    if request.method != 'POST':
+        return JsonResponse({'erro': 'Método não permitido.'}, status=405)
+
+    if not PADRAO_BACKUP_AUTO.match(nome_arquivo):
+        return JsonResponse({'erro': 'Nome de arquivo inválido.'}, status=400)
+
+    caminho = _pasta_backups_auto() / nome_arquivo
+    if not caminho.exists():
+        return JsonResponse({'erro': 'Arquivo não encontrado.'}, status=404)
+
+    try:
+        lista = json.loads(caminho.read_text(encoding='utf-8'))
+        if not isinstance(lista, list):
+            return JsonResponse({'erro': 'Formato de backup inválido.'}, status=400)
+
+        for item in lista:
+            Equipamento.objects.update_or_create(
+                pat=str(item['pat']).strip(),
+                defaults={
+                    'descricao': str(item['descricao']).strip(),
+                    'setor': str(item['setor']).strip(),
+                    'chamado': str(item.get('chamado', '')).strip(),
+                    'status': item.get('status', 'disponivel'),
+                    'cadastrado_por': request.user,
+                },
+            )
+
+        return JsonResponse({
+            'mensagem': f'{len(lista)} equipamentos restaurados do backup {nome_arquivo}!'
+        })
+    except Exception as erro:
+        return JsonResponse({'erro': f'Falha ao restaurar: {str(erro)}'}, status=400)
 
 
 # BLOCO 6: Relatórios em Excel e PDF com Filtros

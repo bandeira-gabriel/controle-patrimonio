@@ -20,3 +20,4 @@ media/
 .vscode/
 .DS_Store
 Thumbs.db
+backups_automaticos/

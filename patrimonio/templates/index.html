@@ -216,34 +216,65 @@
             </div>
         </section>
 
-        <!-- ABA 3: BACKUP -->
-        <section id="aba-backup" class="tab-section">
-            <div class="panel-card">
-                <h2 class="panel-title">Backup e Restauração de Dados</h2>
-                <p class="panel-subtitle">Gere cópias de segurança da base de dados ou restaure registros a partir de um arquivo JSON.</p>
+       <!-- ABA 3: BACKUP -->
+     <section id="aba-backup" class="tab-section">
+         <div class="panel-card">
+             <h2 class="panel-title">Backup e Restauração Manual</h2>
+             <p class="panel-subtitle">Gere cópias de segurança imediatas ou restaure registros a partir de um arquivo JSON.</p>
 
-                <div class="split-cards">
-                    <div class="action-box">
-                        <div class="action-box-icon neutral-bg">JSON</div>
-                        <h3>Fazer Backup</h3>
-                        <p>Baixa um arquivo <code>.json</code> contendo todos os equipamentos cadastrados no banco.</p>
-                        <a href="/api/backup/exportar/" class="btn btn-primary" style="text-decoration: none; display: inline-flex; justify-content: center;">
-                            Baixar Backup (.json)
-                        </a>
-                    </div>
+             <div class="split-cards">
+                 <div class="action-box">
+                     <div class="action-box-icon neutral-bg">JSON</div>
+                     <h3>Fazer Backup Agora</h3>
+                     <p>Baixa um arquivo <code>.json</code> contendo todos os equipamentos cadastrados no banco.</p>
+                     <a href="/api/backup/exportar/" class="btn btn-primary" style="text-decoration: none; display: inline-flex; justify-content: center;">
+                         Baixar Backup (.json)
+                     </a>
+                 </div>
 
-                    <div class="action-box">
-                        <div class="action-box-icon slate-bg">RESTORE</div>
-                        <h3>Restaurar Backup</h3>
-                        <p>Importa equipamentos a partir de um arquivo <code>.json</code> gerado anteriormente pelo sistema.</p>
-                        <button type="button" class="btn btn-secondary" onclick="document.getElementById('input-backup').click()">
-                            Selecionar Arquivo (.json)
-                        </button>
-                        <input type="file" id="input-backup" accept=".json" style="display: none;" onchange="restaurarBackup()">
-                    </div>
-                </div>
-            </div>
-        </section>
+                 <div class="action-box">
+                     <div class="action-box-icon slate-bg">RESTORE</div>
+                     <h3>Restaurar Backup</h3>
+                     <p>Importa equipamentos a partir de um arquivo <code>.json</code> gerado anteriormente pelo sistema.</p>
+                     <button type="button" class="btn btn-secondary" onclick="document.getElementById('input-backup').click()">
+                         Selecionar Arquivo (.json)
+                     </button>
+                     <input type="file" id="input-backup" accept=".json" style="display: none;" onchange="restaurarBackup()">
+                 </div>
+             </div>
+         </div>
+
+         <div class="panel-card" style="margin-top: 20px;">
+             <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                 <div>
+                     <h2 class="panel-title">Backups Automáticos (Diários às 15h00)</h2>
+                     <p class="panel-subtitle" style="margin-bottom: 0;">
+                         Última cópia automática: <strong id="info-ultimo-backup">Carregando...</strong> • Retenção: últimos 30 dias
+                     </p>
+                 </div>
+                 <button type="button" class="btn btn-primary" onclick="executarBackupAutoAgora()">
+                     Gerar Cópia Automática Agora
+                 </button>
+             </div>
+
+             <div class="table-responsive" style="margin-top: 16px;">
+                 <table>
+                     <thead>
+                         <tr>
+                             <th>Data / Hora</th>
+                             <th>Arquivo</th>
+                             <th>Registros</th>
+                             <th>Tamanho</th>
+                             <th>Ações</th>
+                         </tr>
+                     </thead>
+                     <tbody id="tabela-backups-auto">
+                         <tr><td colspan="5">Carregando histórico...</td></tr>
+                     </tbody>
+                 </table>
+             </div>
+         </div>
+     </section>
     </main>
 
     <script src="{% static 'app.js' %}"></script>
@@ -259,6 +290,9 @@
                 document.getElementById('rel-busca').value = document.getElementById('busca').value;
                 document.getElementById('rel-status').value = document.getElementById('filtro-status').value;
             }
+            if (aba === 'backup') {
+             carregarBackupsAutomaticos();
+         }
         }
 
         function gerarRelatorio(tipo) {

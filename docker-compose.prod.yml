@@ -21,6 +21,22 @@ services:
     command: gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers 3 --threads 2
     ports:
       - "8000:8000"
+    volumes:
+      - ./backups_automaticos:/app/backups_automaticos
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backup_scheduler:
+    build: .
+    container_name: patrimonio_backup_prod
+    restart: always
+    working_dir: /app
+    command: python manage.py rodar_agendador_backup
+    volumes:
+      - ./backups_automaticos:/app/backups_automaticos
     env_file:
       - .env
     depends_on:
