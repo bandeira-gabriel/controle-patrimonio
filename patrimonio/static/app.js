@@ -167,9 +167,9 @@ function renderizarTabela() {
                         <option value="manutencao" ${item.status === 'manutencao' ? 'selected' : ''}>Manutenção</option>
                     </select>
                 </td>
-                <td>
-                    <button onclick="apagar(${item.id}, '${escJs(item.pat)}')">Excluir</button>
-                    <button onclick="prepararEdicao(${item.id})">Editar</button>
+                <td class="acoes-cell">
+                    <button type="button" class="btn-acao btn-editar" onclick="prepararEdicao(${item.id})">Editar</button>
+                    <button type="button" class="btn-acao btn-excluir" onclick="apagar(${item.id}, '${escJs(item.pat)}')">Excluir</button>
                 </td>
             </tr>
         `;
@@ -374,9 +374,9 @@ async function carregarBackupsAutomaticos() {
                 <td><code>${arq.nome}</code></td>
                 <td>${arq.total_itens} equipamento(s)</td>
                 <td>${arq.tamanho_kb} KB</td>
-                <td>
-                    <a href="/api/backup/automaticos/baixar/${arq.nome}/" class="btn btn-secondary" style="text-decoration: none; padding: 4px 10px; font-size: 13px;">Baixar</a>
-                    <button type="button" onclick="restaurarBackupAuto('${arq.nome}')" style="padding: 4px 10px; font-size: 13px;">Restaurar</button>
+                <td class="acoes-cell">
+                    <a href="/api/backup/automaticos/baixar/${arq.nome}/" class="btn-acao btn-baixar">Baixar</a>
+                    <button type="button" class="btn-acao btn-restaurar" onclick="restaurarBackupAuto('${arq.nome}')">Restaurar</button>
                 </td>
             </tr>
         `;
