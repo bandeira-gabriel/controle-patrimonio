@@ -217,9 +217,10 @@ def _limpar_celula_csv(valor):
     return texto.strip()
 
 
-def _extrair_pat_e_sn(pat_bruto):
+def _extrair_pat_e_sn(pat_bruto, desc_bruta=''):
     pat = pat_bruto[:30]
     sn_extraido = ''
+    desc_limpa = str(desc_bruta or '').strip()
 
     if ' - ' in pat_bruto:
         partes = [p.strip() for p in pat_bruto.split(' - ', 1)]
@@ -230,7 +231,13 @@ def _extrair_pat_e_sn(pat_bruto):
     elif not pat_bruto.isdigit() and len(pat_bruto) >= 6:
         sn_extraido = pat_bruto[:60]
 
-    return pat, sn_extraido
+    m_desc_sn = re.match(r'^S/N\s+([A-Za-z0-9_-]+)\s+(.+)$', desc_limpa, flags=re.IGNORECASE)
+    if m_desc_sn:
+        if not sn_extraido:
+            sn_extraido = m_desc_sn.group(1)[:60]
+        desc_limpa = m_desc_sn.group(2).strip()
+
+    return pat, sn_extraido, desc_limpa[:120]
 
 
 @login_required
@@ -294,11 +301,11 @@ def importar_backup(request):
 
             for _, _, _, row in linhas_ativas:
                 pat_bruto = _limpar_celula_csv(row.get('Patrimônio', ''))
-                desc = _limpar_celula_csv(row.get('Descrição', ''))[:120]
+                desc_bruta = _limpar_celula_csv(row.get('Descrição', ''))
                 if not pat_bruto:
                     continue
 
-                pat, sn_extraido = _extrair_pat_e_sn(pat_bruto)
+                pat, sn_extraido, desc = _extrair_pat_e_sn(pat_bruto, desc_bruta)
                 tipo_csv = _limpar_celula_csv(row.get('Tipo', '')).lower()
                 tipo_mov = 'saida' if tipo_csv.startswith('sa') else 'entrada'
                 origem, destino, setor_combinado = _extrair_origem_destino(
@@ -417,11 +424,11 @@ def importar_backup(request):
 
                 for item in mov.get('itens', []):
                     pat_bruto = str(item.get('pat', '')).strip()
-                    desc = str(item.get('desc', '')).strip()[:120]
+                    desc_bruta = str(item.get('desc', '')).strip()
                     if not pat_bruto:
                         continue
 
-                    pat, sn_extraido = _extrair_pat_e_sn(pat_bruto)
+                    pat, sn_extraido, desc = _extrair_pat_e_sn(pat_bruto, desc_bruta)
                     if not sn_extraido:
                         sn_extraido = str(item.get('sn', item.get('numero_serie', ''))).strip()[:60]
 
