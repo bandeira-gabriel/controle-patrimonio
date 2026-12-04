@@ -1,67 +1,73 @@
-# Sistema de Controle de Patrimônio
+# Controle de Patrimônio
 
-Aplicação web desenvolvida em Python e Django para gerenciamento de inventário e equipamentos, com controle de acesso por usuário, filtros dinâmicos, geração de relatórios gerenciais e rotina de backup.
+Sistema web desenvolvido em Django e PostgreSQL, containerizado com Docker, para controle de inventário, movimentações, relatórios gerenciais e cópias de segurança automatizadas de equipamentos de TI.
 
 ## Funcionalidades
 
-- **Gestão de Patrimônio (CRUD):** Cadastro, edição, listagem e exclusão de equipamentos com controle de número de patrimônio (PAT), descrição, setor, número de chamado, status e registro do usuário responsável.
-- **Autenticação e Controle de Acesso:** Login obrigatório para operação do sistema e gerenciamento de contas de operadores via painel administrativo do Django.
-- **Busca e Filtros Dinâmicos:** Filtragem instantânea por código, descrição, setor ou status do equipamento.
-- **Relatórios Gerenciais:** Exportação dos registros (respeitando os filtros aplicados na tela) para planilhas **Excel (`.xlsx`)** e documentos **PDF (`.pdf`)**.
-- **Backup e Restauração:** Exportação e importação completa da base de dados em formato **JSON** diretamente pela interface.
-- **Containerização:** Ambiente isolado pronto para execução via Docker e Docker Compose com volume persistente para o banco de dados.
+- **Gestão de Equipamentos (CRUD):** Cadastro, edição, exclusão e alteração rápida de status (`Disponível`, `Em uso` e `Manutenção`) com registro do usuário responsável.
+- **Identificação Completa:** Controle por número de patrimônio (`PAT` único), `Número de Série (S/N)` opcional, descrição, setor/movimentação e número de chamado.
+- **Busca e Filtros:** Pesquisa instantânea por PAT, S/N, descrição, setor, chamado ou usuário, combinada com filtro por status.
+- **Relatórios Gerenciais:** Exportação filtrada em **Excel (`.xlsx`)** e **PDF (`.pdf`)** com identidade visual institucional, resumo de filtros aplicados e paginação automática.
+- **Backup e Restauração Manual:** Exportação completa da base em `.json` e importação inteligente com suporte a:
+  - Backups `.json` gerados pelo próprio sistema;
+  - Backups `.json` no formato legado (`{"movs": [...]}`);
+  - Planilhas `.csv` exportadas diretamente do sistema SONDA (`movimentacoes.csv`), consolidando automaticamente a última movimentação válida de cada equipamento.
+- **Backup Automático Diário:** Geração automática de cópia `.json` todos os dias às **15h00 (America/Rio_Branco)** na pasta `backups_automaticos/`, com retenção dos últimos 30 arquivos e painel visual para download ou restauração com um clique.
 
-## Tecnologias Utilizadas
+## Arquitetura de Containers
 
-- **Back-end:** Python 3.12, Django
-- **Banco de Dados:** SQLite
-- **Front-end:** HTML5, CSS3, JavaScript
-- **Geração de Documentos:** OpenPyXL (Excel) e FPDF2 (PDF)
-- **Infraestrutura:** Docker e Docker Compose
+Tanto o ambiente de **Produção** (`docker-compose.prod.yml`) quanto o de **Desenvolvimento** (`docker-compose.dev.yml`) operam com três serviços:
+
+| Serviço | Container (Prod) | Container (Dev) | Função |
+| :--- | :--- | :--- | :--- |
+| `db` | `controle_patrimonio_db` | `patrimonio_db_dev` | Banco de dados PostgreSQL 16 (`pgdata_prod` / `pgdata_dev`) |
+| `web` | `controle_patrimonio_prod` | `controle_patrimonio_dev` | Aplicação Django (Gunicorn na porta `8000` em prod / `runserver` na porta `8001` em dev) |
+| `backup_scheduler` | `patrimonio_backup_prod` | `patrimonio_backup_dev` | Agendador contínuo que executa `backup_automatico` diariamente às 15h00 |
+
+## Como Executar
+
+### Ambiente de Produção (Porta `8000`)
+
+1. Certifique-se de que o arquivo `.env` esteja configurado na raiz do projeto.
+2. Suba os containers:
+   ```powershell
+   docker compose -f docker-compose.prod.yml up --build -d
+   ```
+3. Aplique as migrações do banco de dados:
+   ```powershell
+   docker exec controle_patrimonio_prod python manage.py migrate
+   ```
+4. Acesse pelo navegador: `http://rbcoger-071247:8000/` (ou `http://localhost:8000/`).
+
+### Ambiente de Desenvolvimento (Porta `8001`)
+
+1. Certifique-se de que o arquivo `.env.dev` esteja configurado na raiz do projeto.
+2. Suba os containers de teste:
+   ```powershell
+   docker compose -f docker-compose.dev.yml up --build -d
+   ```
+3. Aplique as migrações:
+   ```powershell
+   docker exec controle_patrimonio_dev python manage.py migrate
+   ```
+4. Acesse pelo navegador: `http://localhost:8001/`.
 
 ## Estrutura do Projeto
 
 ```text
-├── core/               # Configurações principais, URLs e WSGI do Django
-├── patrimonio/         # Aplicação principal (models, views, templates, static e relatórios)
-├── Dockerfile          # Instruções de construção da imagem Python
-├── docker-compose.yml  # Orquestração do serviço web e volume persistente
-├── requirements.txt    # Dependências do projeto
-└── manage.py           # Utilitário de linha de comando do Django
+controle-patrimonio/
+├── core/                         # Configurações globais do Django e rotas (urls.py)
+├── patrimonio/                   # Aplicação principal
+│   ├── management/commands/      # Comandos backup_automatico e rodar_agendador_backup
+│   ├── migrations/               # Histórico de alterações do banco de dados
+│   ├── static/                   # JavaScript (app.js), CSS (style.css) e favicons
+│   ├── templates/                # Páginas HTML (index.html e login.html)
+│   ├── models.py                 # Modelo Equipamento (pat, numero_serie, descricao, setor, chamado, status)
+│   └── views.py                  # APIs REST, importador JSON/CSV, relatórios Excel/PDF e backups
+├── backups_automaticos/          # Cópias diárias em JSON (ignorada pelo Git)
+├── docker-compose.prod.yml       # Orquestração de produção (porta 8000)
+├── docker-compose.dev.yml        # Orquestração de desenvolvimento (porta 8001)
+├── Dockerfile                    # Imagem Python + dependências do projeto
+├── MANUAL_EMERGENCIA.md          # Procedimentos de contingência e restauração
+└── requirements.txt              # Dependências Python
 ```
-
-## Como Executar o Projeto
-
-### Opção 1: Via Docker (Recomendado)
-
-1. Clone o repositório e acesse a pasta do projeto:
-   ```bash
-   git clone [https://github.com/seu-usuario/nome-do-repo.git](https://github.com/seu-usuario/nome-do-repo.git)
-   ```
-2. Construa a imagem e inicie o container em segundo plano:
-   ```bash
-   docker compose up --build -d
-   ```
-3. Crie o usuário administrador dentro do container:
-   ```bash
-   docker exec -it controle_patrimonio python manage.py createsuperuser
-   ```
-4. Acesse `http://127.0.0.1:8000/` no navegador.
-
-### Opção 2: Ambiente Local (Python)
-
-1. Crie e ative um ambiente virtual:
-   ```bash
-   python -m venv venv
-   venv\Scripts\activate
-   ```
-2. Instale as dependências:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Aplique as migrações, crie o superusuário e inicie o servidor:
-   ```bash
-   python manage.py migrate
-   python manage.py createsuperuser
-   python manage.py runserver
-   ```
