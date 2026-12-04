@@ -415,6 +415,22 @@ STATUS_NOMES = {
 }
 
 
+def _texto_pdf(valor):
+    texto = str(valor or '')
+    substituicoes = [
+        ('•', '-'),
+        ('—', '-'),
+        ('–', '-'),
+        ('“', '"'),
+        ('”', '"'),
+        ('‘', "'"),
+        ('’', "'"),
+    ]
+    for antigo, novo in substituicoes:
+        texto = texto.replace(antigo, novo)
+    return texto.encode('latin-1', errors='replace').decode('latin-1')
+
+
 def _filtrar_equipamentos(request):
     busca = request.GET.get('busca', '').strip()
     status = request.GET.get('status', '').strip()
@@ -442,7 +458,7 @@ class RelatorioPatrimonioPDF(FPDF):
         super().__init__(orientation='L', unit='mm', format='A4')
         self.data_emissao = data_emissao
         self.total_registros = total_registros
-        self.resumo_filtro = resumo_filtro
+        self.resumo_filtro = _texto_pdf(resumo_filtro)
 
     def _desenhar_logo(self):
         # Cartão escuro da marca (mesma identidade da navbar)
@@ -520,7 +536,7 @@ class RelatorioPatrimonioPDF(FPDF):
 
         self.set_font('Helvetica', '', 8)
         self.set_text_color(100, 116, 139)
-        self.cell(140, 5, 'Controle de Patrimônio  •  Documento gerado automaticamente pelo sistema', align='L')
+        self.cell(140, 5, 'Controle de Patrimônio - Documento gerado automaticamente pelo sistema', align='L')
         self.cell(137, 5, f'Página {self.page_no()} de {{nb}}', align='R')
 
 
@@ -621,13 +637,13 @@ def exportar_pdf(request):
 
         for eq in equipamentos:
             linha = tabela.row()
-            linha.cell(eq.pat)
-            linha.cell(eq.numero_serie or '-')
-            linha.cell(eq.descricao)
-            linha.cell(eq.setor)
-            linha.cell(eq.chamado or '-')
-            linha.cell(STATUS_NOMES.get(eq.status, eq.status))
-            linha.cell(eq.cadastrado_por.username if eq.cadastrado_por else '-')
+            linha.cell(_texto_pdf(eq.pat))
+            linha.cell(_texto_pdf(eq.numero_serie or '-'))
+            linha.cell(_texto_pdf(eq.descricao))
+            linha.cell(_texto_pdf(eq.setor))
+            linha.cell(_texto_pdf(eq.chamado or '-'))
+            linha.cell(_texto_pdf(STATUS_NOMES.get(eq.status, eq.status)))
+            linha.cell(_texto_pdf(eq.cadastrado_por.username if eq.cadastrado_por else '-'))
 
     resposta = HttpResponse(bytes(pdf.output()), content_type='application/pdf')
     resposta['Content-Disposition'] = 'attachment; filename="relatorio_patrimonio.pdf"'
