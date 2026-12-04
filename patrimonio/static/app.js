@@ -10,14 +10,25 @@ function escJs(texto) {
     return String(texto || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
-function prepararEdicao(id, pat, numeroSerie, descricao, setor, chamado) {
+function prepararEdicao(id) {
+    const item = todosEquipamentos.find(eq => eq.id === id);
+    if (!item) return;
+
     idEmEdicao = id;
 
-    document.getElementById('pat').value = pat;
-    document.getElementById('numero_serie').value = numeroSerie || '';
-    document.getElementById('descricao').value = descricao;
-    document.getElementById('setor').value = setor;
-    document.getElementById('chamado').value = chamado || '';
+    document.getElementById('pat').value = item.pat || '';
+    document.getElementById('numero_serie').value = item.numero_serie || '';
+    document.getElementById('descricao').value = item.descricao || '';
+    document.getElementById('setor').value = item.setor || '';
+    document.getElementById('chamado').value = item.chamado || '';
+    document.getElementById('obs').value = item.obs || '';
+
+    const grupoCadastrado = document.getElementById('grupo-cadastrado-por');
+    const campoCadastrado = document.getElementById('cadastrado_por_info');
+    if (grupoCadastrado && campoCadastrado) {
+        campoCadastrado.value = item.cadastrado_por__username || 'Não identificado';
+        grupoCadastrado.style.display = 'flex';
+    }
 
     document.getElementById('titulo-form').innerText = 'Editando Equipamento';
     document.getElementById('btn-salvar').innerText = 'Salvar Alteração';
@@ -34,6 +45,14 @@ function cancelarEdicao() {
     document.getElementById('descricao').value = '';
     document.getElementById('setor').value = '';
     document.getElementById('chamado').value = '';
+    document.getElementById('obs').value = '';
+
+    const grupoCadastrado = document.getElementById('grupo-cadastrado-por');
+    const campoCadastrado = document.getElementById('cadastrado_por_info');
+    if (grupoCadastrado && campoCadastrado) {
+        campoCadastrado.value = '';
+        grupoCadastrado.style.display = 'none';
+    }
 
     document.getElementById('titulo-form').innerText = 'Cadastro de Equipamento';
     document.getElementById('btn-salvar').innerText = 'Cadastrar';
@@ -108,7 +127,7 @@ function renderizarTabela() {
             item.descricao,
             item.setor,
             item.chamado,
-            item.cadastrado_por__username
+            item.obs
         ].join(' ').toLowerCase();
 
         return textoItem.includes(termo);
@@ -140,17 +159,17 @@ function renderizarTabela() {
                 <td>${item.descricao}</td>
                 <td>${item.setor}</td>
                 <td>${item.chamado || '-'}</td>
-                <td>
-                    <select onchange="mudarStatus(${item.id}, this.value)">
+                <td>${item.obs || '-'}</td>
+                <td class="col-status">
+                    <select class="status-select" onchange="mudarStatus(${item.id}, this.value)">
                         <option value="disponivel" ${item.status === 'disponivel' ? 'selected' : ''}>Disponível</option>
                         <option value="em_uso" ${item.status === 'em_uso' ? 'selected' : ''}>Em uso</option>
                         <option value="manutencao" ${item.status === 'manutencao' ? 'selected' : ''}>Manutenção</option>
                     </select>
                 </td>
-                <td>${item.cadastrado_por__username || '-'}</td>
                 <td>
                     <button onclick="apagar(${item.id}, '${escJs(item.pat)}')">Excluir</button>
-                    <button onclick="prepararEdicao(${item.id}, '${escJs(item.pat)}', '${escJs(item.numero_serie)}', '${escJs(item.descricao)}', '${escJs(item.setor)}', '${escJs(item.chamado)}')">Editar</button>
+                    <button onclick="prepararEdicao(${item.id})">Editar</button>
                 </td>
             </tr>
         `;
@@ -229,7 +248,8 @@ async function salvar() {
         numero_serie: document.getElementById('numero_serie').value,
         descricao: document.getElementById('descricao').value,
         setor: document.getElementById('setor').value,
-        chamado: document.getElementById('chamado').value
+        chamado: document.getElementById('chamado').value,
+        obs: document.getElementById('obs').value
     };
 
     const url = idEmEdicao === null ? API : API + idEmEdicao + '/';

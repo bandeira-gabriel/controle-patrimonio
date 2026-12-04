@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 class Equipamento(models.Model):
     STATUS_OPCOES = [
         ('estoque', 'Em Estoque'),
+        ('disponivel', 'Disponível'),
         ('em_uso', 'Em Uso'),
         ('manutencao', 'Em Manutenção'),
     ]
@@ -14,6 +15,7 @@ class Equipamento(models.Model):
     descricao = models.CharField("Descrição", max_length=120)
     setor = models.CharField("Setor / Unidade", max_length=80)
     chamado = models.CharField(max_length=50, blank=True, default='')
+    obs = models.CharField("Observações", max_length=255, blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_OPCOES, default='estoque')
     cadastrado_por = models.ForeignKey(User, on_delete=models.PROTECT)
     criado_em = models.DateTimeField(auto_now_add=True)

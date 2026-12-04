@@ -21,7 +21,7 @@ class Command(BaseCommand):
 
         equipamentos = list(
             Equipamento.objects.order_by("pat").values(
-                "pat", "numero_serie", "descricao", "setor", "chamado", "status"
+                "pat", "numero_serie", "descricao", "setor", "chamado", "obs", "status"
             )
         )
 

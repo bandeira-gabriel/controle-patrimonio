@@ -136,6 +136,17 @@
                         <label for="chamado">Nº do chamado</label>
                         <input type="text" id="chamado" placeholder="Opcional">
                     </div>
+                </div>
+
+                <div class="form-row" style="margin-top: 12px;">
+                    <div class="form-group form-group-wide" style="flex: 1;">
+                        <label for="obs">Observações (cabo, fonte, peça faltando...)</label>
+                        <input type="text" id="obs" placeholder="Ex: Falta cabo de força, sem fonte, peça danificada (opcional)">
+                    </div>
+                    <div class="form-group" id="grupo-cadastrado-por" style="display: none; min-width: 180px;">
+                        <label for="cadastrado_por_info">Cadastrado por</label>
+                        <input type="text" id="cadastrado_por_info" readonly style="opacity: 0.75; cursor: not-allowed;">
+                    </div>
                     <div class="form-actions">
                         <button type="button" id="btn-salvar" class="btn btn-primary" onclick="salvar()">Cadastrar</button>
                         <button type="button" id="btn-cancelar" class="btn btn-secondary" onclick="cancelarEdicao()" style="display: none;">Cancelar</button>
@@ -150,7 +161,7 @@
 
                 <div class="filtros">
                     <div class="search-wrapper">
-                        <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, S/N, descrição, setor ou usuário...">
+                        <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, S/N, descrição, setor ou observação...">
                     </div>
                     <select id="filtro-status" onchange="filtrar()">
                         <option value="">Todos os status</option>
@@ -176,8 +187,8 @@
                                 <th>Descrição</th>
                                 <th>Setor</th>
                                 <th>Chamado</th>
-                                <th>Status</th>
-                                <th>Cadastrado por</th>
+                                <th>Observações</th>
+                                <th class="col-status">Status</th>
                                 <th>Ações</th>
                             </tr>
                         </thead>
@@ -197,7 +208,7 @@
 
                 <div class="filtros" style="margin-bottom: 24px;">
                     <div class="search-wrapper">
-                        <input type="text" id="rel-busca" placeholder="Filtrar por PAT, S/N, descrição, setor ou usuário (opcional)...">
+                        <input type="text" id="rel-busca" placeholder="Filtrar por PAT, S/N, descrição, setor ou observação (opcional)...">
                     </div>
                     <select id="rel-status">
                         <option value="">Todos os status</option>

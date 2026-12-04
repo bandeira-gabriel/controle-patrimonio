@@ -500,3 +500,15 @@ tbody td select {
     color: #94a3b8;
     font-size: 0.85rem;
 }
+/* Coluna Status sempre legível por extenso */
+.col-status {
+    min-width: 142px;
+    white-space: nowrap;
+}
+
+.status-select {
+    min-width: 132px;
+    width: auto;
+    white-space: nowrap;
+    padding: 6px 10px;
+}

@@ -29,7 +29,7 @@ def pagina_teste(request):
 def equipamentos_api(request):
     if request.method == 'GET':
         equipamentos = list(Equipamento.objects.values(
-            'id', 'pat', 'numero_serie', 'descricao', 'setor', 'chamado', 'status', 'cadastrado_por__username'
+            'id', 'pat', 'numero_serie', 'descricao', 'setor', 'chamado', 'obs', 'status', 'cadastrado_por__username'
         ))
         return JsonResponse(equipamentos, safe=False)
 
@@ -42,6 +42,7 @@ def equipamentos_api(request):
                 descricao=dados['descricao'].strip()[:120],
                 setor=dados['setor'].strip()[:80],
                 chamado=dados.get('chamado', '').strip()[:50],
+                obs=dados.get('obs', '').strip()[:255],
                 cadastrado_por=request.user
             )
             return JsonResponse({'id': novo.id, 'mensagem': 'Criado!'}, status=201)
@@ -62,6 +63,7 @@ def equipamento_detalhe(request, id):
             item.descricao = dados.get('descricao', item.descricao)
             item.setor = dados.get('setor', item.setor)
             item.chamado = dados.get('chamado', item.chamado)
+            item.obs = dados.get('obs', item.obs)
             item.status = dados.get('status', item.status)
             item.save()
             return JsonResponse({'mensagem': 'Atualizado!'})
@@ -111,7 +113,7 @@ def _extrair_pat_e_sn(pat_bruto):
 @login_required
 def exportar_backup(request):
     equipamentos = list(Equipamento.objects.values(
-        'pat', 'numero_serie', 'descricao', 'setor', 'chamado', 'status'
+        'pat', 'numero_serie', 'descricao', 'setor', 'chamado', 'obs', 'status'
     ))
     conteudo_json = json.dumps(equipamentos, indent=4, ensure_ascii=False)
 
@@ -192,6 +194,7 @@ def importar_backup(request):
                     'descricao': desc,
                     'setor': setor,
                     'chamado': chamado,
+                    'obs': '',
                     'status': status,
                 }
 
@@ -203,6 +206,7 @@ def importar_backup(request):
                         'descricao': info['descricao'],
                         'setor': info['setor'],
                         'chamado': info['chamado'],
+                        'obs': info['obs'],
                         'status': info['status'],
                         'cadastrado_por': request.user,
                     },
@@ -224,6 +228,7 @@ def importar_backup(request):
                         'descricao': str(item['descricao']).strip()[:120],
                         'setor': str(item['setor']).strip()[:80],
                         'chamado': str(item.get('chamado', '')).strip()[:50],
+                        'obs': str(item.get('obs', '')).strip()[:255],
                         'status': item.get('status', 'disponivel'),
                         'cadastrado_por': request.user,
                     },
@@ -284,6 +289,7 @@ def importar_backup(request):
                         'descricao': desc,
                         'setor': setor,
                         'chamado': chamado,
+                        'obs': '',
                         'status': status,
                     }
 
@@ -295,6 +301,7 @@ def importar_backup(request):
                         'descricao': info['descricao'],
                         'setor': info['setor'],
                         'chamado': info['chamado'],
+                        'obs': info['obs'],
                         'status': info['status'],
                         'cadastrado_por': request.user,
                     },
@@ -394,6 +401,7 @@ def restaurar_backup_automatico(request, nome_arquivo):
                     'descricao': str(item['descricao']).strip()[:120],
                     'setor': str(item['setor']).strip()[:80],
                     'chamado': str(item.get('chamado', '')).strip()[:50],
+                    'obs': str(item.get('obs', '')).strip()[:255],
                     'status': item.get('status', 'disponivel'),
                     'cadastrado_por': request.user,
                 },
@@ -447,6 +455,7 @@ def _filtrar_equipamentos(request):
             Q(descricao__icontains=busca) |
             Q(setor__icontains=busca) |
             Q(chamado__icontains=busca) |
+            Q(obs__icontains=busca) |
             Q(cadastrado_por__username__icontains=busca)
         )
 
@@ -461,15 +470,12 @@ class RelatorioPatrimonioPDF(FPDF):
         self.resumo_filtro = _texto_pdf(resumo_filtro)
 
     def _desenhar_logo(self):
-        # Cartão escuro da marca (mesma identidade da navbar)
         self.set_fill_color(15, 23, 42)
         self.rect(10, 10, 78, 17, style='F')
 
-        # Faixa lateral azul de destaque
         self.set_fill_color(59, 130, 246)
         self.rect(10, 10, 2.2, 17, style='F')
 
-        # Tela interna do monitor + selo de conferência
         self.set_fill_color(30, 58, 138)
         self.rect(17.6, 14.8, 7.8, 4.8, style='F')
 
@@ -478,14 +484,12 @@ class RelatorioPatrimonioPDF(FPDF):
         self.line(19.7, 17.3, 21.0, 18.5)
         self.line(21.0, 18.5, 23.4, 16.0)
 
-        # Contorno branco e pedestal do monitor
         self.set_draw_color(255, 255, 255)
         self.set_line_width(0.65)
         self.rect(16.5, 13.8, 10.0, 6.8, style='D')
         self.line(21.5, 20.6, 21.5, 22.6)
         self.line(19.0, 22.6, 24.0, 22.6)
 
-        # Tipografia da marca
         self.set_xy(30.5, 13.2)
         self.set_font('Helvetica', 'B', 7.5)
         self.set_text_color(148, 163, 184)
@@ -499,7 +503,6 @@ class RelatorioPatrimonioPDF(FPDF):
     def header(self):
         self._desenhar_logo()
 
-        # Título e metadados alinhados à direita
         self.set_xy(92, 11.2)
         self.set_font('Helvetica', 'B', 13)
         self.set_text_color(15, 23, 42)
@@ -520,7 +523,6 @@ class RelatorioPatrimonioPDF(FPDF):
         self.set_text_color(100, 116, 139)
         self.cell(195, 4, self.resumo_filtro, align='R')
 
-        # Linha divisória
         self.set_draw_color(203, 213, 225)
         self.set_line_width(0.4)
         self.line(10, 30, 287, 30)
@@ -549,11 +551,11 @@ def exportar_excel(request):
     ws.title = 'Patrimônio'
 
     data_emissao = datetime.now(ZoneInfo('America/Rio_Branco')).strftime('%d/%m/%Y %H:%M')
-    ws.append([f'Relatório de Controle de Patrimônio — Emitido em {data_emissao}'])
+    ws.append([f'Relatório de Controle de Patrimônio - Emitido em {data_emissao}'])
     ws['A1'].font = Font(bold=True, size=12)
     ws.append([])
 
-    cabecalhos = ['PAT', 'Nº de Série (S/N)', 'Descrição', 'Setor', 'Nº do Chamado', 'Status', 'Cadastrado por']
+    cabecalhos = ['PAT', 'Nº de Série (S/N)', 'Descrição', 'Setor', 'Nº do Chamado', 'Observações', 'Status', 'Cadastrado por']
     ws.append(cabecalhos)
 
     estilo_cabecalho = Font(bold=True, color='FFFFFF')
@@ -571,11 +573,12 @@ def exportar_excel(request):
             eq.descricao,
             eq.setor,
             eq.chamado or '-',
+            eq.obs or '-',
             STATUS_NOMES.get(eq.status, eq.status),
             eq.cadastrado_por.username if eq.cadastrado_por else '-',
         ])
 
-    larguras = {'A': 15, 'B': 22, 'C': 36, 'D': 22, 'E': 16, 'F': 15, 'G': 18}
+    larguras = {'A': 15, 'B': 22, 'C': 32, 'D': 24, 'E': 16, 'F': 34, 'G': 15, 'H': 18}
     for coluna, largura in larguras.items():
         ws.column_dimensions[coluna].width = largura
 
@@ -615,8 +618,8 @@ def exportar_pdf(request):
     pdf.set_draw_color(203, 213, 225)
 
     opcoes_tabela = {
-        'col_widths': (26, 36, 72, 42, 33, 34, 34),
-        'text_align': ('LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'CENTER', 'LEFT'),
+        'col_widths': (24, 32, 60, 46, 28, 57, 30),
+        'text_align': ('LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'LEFT', 'CENTER'),
         'borders_layout': 'HORIZONTAL_LINES',
     }
 
@@ -632,7 +635,7 @@ def exportar_pdf(request):
 
     with pdf.table(**opcoes_tabela) as tabela:
         linha_topo = tabela.row()
-        for titulo in ['PAT', 'S/N', 'Descrição', 'Setor', 'Nº do Chamado', 'Status', 'Cadastrado por']:
+        for titulo in ['PAT', 'S/N', 'Descrição', 'Setor', 'Chamado', 'Observações', 'Status']:
             linha_topo.cell(titulo)
 
         for eq in equipamentos:
@@ -642,8 +645,8 @@ def exportar_pdf(request):
             linha.cell(_texto_pdf(eq.descricao))
             linha.cell(_texto_pdf(eq.setor))
             linha.cell(_texto_pdf(eq.chamado or '-'))
+            linha.cell(_texto_pdf(eq.obs or '-'))
             linha.cell(_texto_pdf(STATUS_NOMES.get(eq.status, eq.status)))
-            linha.cell(_texto_pdf(eq.cadastrado_por.username if eq.cadastrado_por else '-'))
 
     resposta = HttpResponse(bytes(pdf.output()), content_type='application/pdf')
     resposta['Content-Disposition'] = 'attachment; filename="relatorio_patrimonio.pdf"'
