@@ -31,5 +31,19 @@ services:
       db:
         condition: service_healthy
 
+  backup_scheduler:
+    build: .
+    container_name: patrimonio_backup_dev
+    restart: unless-stopped
+    working_dir: /app
+    command: python manage.py rodar_agendador_backup
+    volumes:
+      - .:/app
+    env_file:
+      - .env.dev
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   pgdata_dev:
