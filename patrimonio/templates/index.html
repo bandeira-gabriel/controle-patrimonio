@@ -1,10 +1,11 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 {% load static %}
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ TITULO_PREFIXO }}Controle de PatrimÃ´nio</title>
+  <title>{{ TITULO_PREFIXO }}Controle de Patrimônio</title>
+    <link rel="icon" type="image/svg+xml" href="{% static FAVICON_FILE %}?v=2">
     <link rel="icon" type="image/svg+xml" href="{% static FAVICON_FILE %}?v=2">
     <link rel="stylesheet" href="{% static 'style.css' %}">
 </head>
@@ -19,15 +20,15 @@
                     <line x1="8" y1="21" x2="16" y2="21"></line>
                     <line x1="12" y1="17" x2="12" y2="21"></line>
                 </svg>
-                <span>Controle de PatrimÃ´nio</span>
+                <span>Controle de Patrimônio</span>
             </div>
 
             <nav class="navbar-tabs">
                 <button type="button" class="nav-tab active" data-tab="patrimonio" onclick="trocarAba('patrimonio')">
-                    PatrimÃ´nio
+                    Patrimônio
                 </button>
                 <button type="button" class="nav-tab" data-tab="relatorios" onclick="trocarAba('relatorios')">
-                    RelatÃ³rios
+                    Relatórios
                 </button>
                 <button type="button" class="nav-tab" data-tab="backup" onclick="trocarAba('backup')">
                     Backup
@@ -35,7 +36,7 @@
             </nav>
 
             <div class="navbar-user">
-                <span class="user-greeting">OlÃ¡, <strong>{{ request.user.username|default:"admin" }}</strong></span>
+                <span class="user-greeting">Olá, <strong>{{ request.user.username|default:"admin" }}</strong></span>
                 <form action="/logout/" method="post" class="logout-form">
                     {% csrf_token %}
                     <button type="submit" class="btn-logout">
@@ -52,7 +53,7 @@
     </header>
 
     <main class="main-container">
-        <!-- ABA 1: PATRIMÃ”NIO -->
+        <!-- ABA 1: PATRIMÔNIO -->
         <section id="aba-patrimonio" class="tab-section active">
             <div id="resumo" class="metrics-grid">
                 <div class="metric-card card-total">
@@ -74,7 +75,7 @@
 
                 <div class="metric-card card-disponivel">
                     <div class="metric-info">
-                        <span class="metric-label">DisponÃ­veis</span>
+                        <span class="metric-label">Disponíveis</span>
                         <strong id="qtd-disponivel" class="metric-value">0</strong>
                     </div>
                     <div class="metric-icon icon-disponivel">
@@ -100,7 +101,7 @@
 
                 <div class="metric-card card-manutencao">
                     <div class="metric-info">
-                        <span class="metric-label">Em ManutenÃ§Ã£o</span>
+                        <span class="metric-label">Em Manutenção</span>
                         <strong id="qtd-manutencao" class="metric-value">0</strong>
                     </div>
                     <div class="metric-icon icon-manutencao">
@@ -121,7 +122,7 @@
                         <input type="text" id="pat" placeholder="Ex: 009988">
                     </div>
                     <div class="form-group form-group-wide">
-                        <label for="descricao">DescriÃ§Ã£o</label>
+                        <label for="descricao">Descrição</label>
                         <input type="text" id="descricao" placeholder="Ex: Monitor Dell">
                     </div>
                     <div class="form-group">
@@ -129,7 +130,7 @@
                         <input type="text" id="setor" placeholder="Ex: TI">
                     </div>
                     <div class="form-group">
-                        <label for="chamado">NÂº do chamado</label>
+                        <label for="chamado">Nº do chamado</label>
                         <input type="text" id="chamado" placeholder="Opcional">
                     </div>
                     <div class="form-actions">
@@ -146,13 +147,13 @@
 
                 <div class="filtros">
                     <div class="search-wrapper">
-                        <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, descriÃ§Ã£o, setor ou usuÃ¡rio...">
+                        <input type="text" id="busca" onkeyup="filtrar()" placeholder="Buscar por PAT, descrição, setor ou usuário...">
                     </div>
                     <select id="filtro-status" onchange="filtrar()">
                         <option value="">Todos os status</option>
-                        <option value="disponivel">DisponÃ­vel</option>
+                        <option value="disponivel">Disponível</option>
                         <option value="em_uso">Em uso</option>
-                        <option value="manutencao">ManutenÃ§Ã£o</option>
+                        <option value="manutencao">Manutenção</option>
                     </select>
                 </div>
 
@@ -161,12 +162,12 @@
                         <thead>
                             <tr>
                                 <th>PAT</th>
-                                <th>DescriÃ§Ã£o</th>
+                                <th>Descrição</th>
                                 <th>Setor</th>
                                 <th>Chamado</th>
                                 <th>Status</th>
                                 <th>Cadastrado por</th>
-                                <th>AÃ§Ãµes</th>
+                                <th>Ações</th>
                             </tr>
                         </thead>
                         <tbody id="tabela"></tbody>
@@ -175,29 +176,29 @@
             </div>
         </section>
 
-        <!-- ABA 2: RELATÃ“RIOS -->
+        <!-- ABA 2: RELATÓRIOS -->
         <section id="aba-relatorios" class="tab-section">
             <div class="panel-card">
-                <h2 class="panel-title">Central de RelatÃ³rios</h2>
-                <p class="panel-subtitle">Filtre os registros desejados e escolha o formato do arquivo para exportaÃ§Ã£o.</p>
+                <h2 class="panel-title">Central de Relatórios</h2>
+                <p class="panel-subtitle">Filtre os registros desejados e escolha o formato do arquivo para exportação.</p>
 
                 <div class="filtros" style="margin-bottom: 24px;">
                     <div class="search-wrapper">
-                        <input type="text" id="rel-busca" placeholder="Filtrar por PAT, descriÃ§Ã£o, setor ou usuÃ¡rio (opcional)...">
+                        <input type="text" id="rel-busca" placeholder="Filtrar por PAT, descrição, setor ou usuário (opcional)...">
                     </div>
                     <select id="rel-status">
                         <option value="">Todos os status</option>
-                        <option value="disponivel">DisponÃ­vel</option>
+                        <option value="disponivel">Disponível</option>
                         <option value="em_uso">Em uso</option>
-                        <option value="manutencao">ManutenÃ§Ã£o</option>
+                        <option value="manutencao">Manutenção</option>
                     </select>
                 </div>
 
                 <div class="split-cards">
                     <div class="action-box box-excel">
                         <div class="action-box-icon excel-bg">XLSX</div>
-                        <h3>RelatÃ³rio em Excel (.xlsx)</h3>
-                        <p>Ideal para anÃ¡lise de dados, filtros em planilha e conferÃªncia de inventÃ¡rio.</p>
+                        <h3>Relatório em Excel (.xlsx)</h3>
+                        <p>Ideal para análise de dados, filtros em planilha e conferência de inventário.</p>
                         <button type="button" class="btn btn-excel" onclick="gerarRelatorio('excel')">
                             Exportar Excel (.xlsx)
                         </button>
@@ -205,8 +206,8 @@
 
                     <div class="action-box box-pdf">
                         <div class="action-box-icon pdf-bg">PDF</div>
-                        <h3>RelatÃ³rio em PDF (.pdf)</h3>
-                        <p>Documento formatado pronto para impressÃ£o, assinatura ou envio formal.</p>
+                        <h3>Relatório em PDF (.pdf)</h3>
+                        <p>Documento formatado pronto para impressão, assinatura ou envio formal.</p>
                         <button type="button" class="btn btn-pdf" onclick="gerarRelatorio('pdf')">
                             Exportar PDF (.pdf)
                         </button>
@@ -218,8 +219,8 @@
         <!-- ABA 3: BACKUP -->
         <section id="aba-backup" class="tab-section">
             <div class="panel-card">
-                <h2 class="panel-title">Backup e RestauraÃ§Ã£o de Dados</h2>
-                <p class="panel-subtitle">Gere cÃ³pias de seguranÃ§a da base de dados ou restaure registros a partir de um arquivo JSON.</p>
+                <h2 class="panel-title">Backup e Restauração de Dados</h2>
+                <p class="panel-subtitle">Gere cópias de segurança da base de dados ou restaure registros a partir de um arquivo JSON.</p>
 
                 <div class="split-cards">
                     <div class="action-box">
