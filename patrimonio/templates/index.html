@@ -114,22 +114,16 @@
             </div>
 
             <div class="panel-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
-                    <h2 id="titulo-form" class="panel-title" style="margin-bottom: 0;">Cadastro de Equipamento</h2>
-                    <span style="font-size: 0.8rem; color: #64748b;">
-                        Leitor de código: bipe <strong>PAT</strong> &rarr; <strong>S/N</strong> &rarr; <strong>Descrição</strong> (Enter avança e salva)
-                    </span>
-                </div>
+                <h2 id="titulo-form" class="panel-title">Cadastro de Equipamento</h2>
 
-                <!-- LINHA 1: Leitura rápida (PAT -> S/N -> Descrição) + Movimentação -->
                 <div class="form-row">
                     <div class="form-group">
                         <label for="pat">PAT</label>
-                        <input type="text" id="pat" placeholder="Bipe ou digite o PAT" autocomplete="off">
+                        <input type="text" id="pat" placeholder="Digite ou bipe o PAT" autocomplete="off">
                     </div>
                     <div class="form-group">
                         <label for="numero_serie">Nº de Série (S/N)</label>
-                        <input type="text" id="numero_serie" placeholder="Bipe ou digite o S/N" autocomplete="off">
+                        <input type="text" id="numero_serie" placeholder="Opcional" autocomplete="off">
                     </div>
                     <div class="form-group form-group-wide">
                         <label for="descricao">Descrição</label>
@@ -144,7 +138,6 @@
                     </div>
                 </div>
 
-                <!-- LINHA 2: Origem (de onde veio) -> Destino (para onde foi) + Chamado -->
                 <div class="form-row" style="margin-top: 12px;">
                     <div class="form-group form-group-wide">
                         <label for="setor_origem">Setor de Origem (De onde veio)</label>
@@ -160,7 +153,6 @@
                     </div>
                 </div>
 
-                <!-- LINHA 3: Observações + Cadastrado por (em edição) + Botões -->
                 <div class="form-row" style="margin-top: 12px;">
                     <div class="form-group form-group-wide" style="flex: 1;">
                         <label for="obs">Observações (cabo, fonte, peça faltando...)</label>

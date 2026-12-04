@@ -49,25 +49,17 @@ function aoMudarTipoMovimentacao() {
     }
 }
 
-function configurarNavegacaoLeitor() {
-    // Fluxo da pistola leitora de código de barras e teclado:
-    // PAT (bipe/Enter) -> S/N (bipe/Enter) -> Descrição -> Origem -> Destino -> Chamado -> Obs -> Salva e volta ao PAT
-    const sequencia = [
-        { id: 'pat', proximo: 'numero_serie', exigirPreenchido: true },
-        { id: 'numero_serie', proximo: 'descricao', exigirPreenchido: false },
-        { id: 'descricao', proximo: 'setor_origem', exigirPreenchido: true },
-        { id: 'setor_origem', proximo: 'setor_destino', exigirPreenchido: false },
-        { id: 'setor_destino', proximo: 'chamado', exigirPreenchido: true },
-        { id: 'chamado', proximo: 'obs', exigirPreenchido: false },
-        { id: 'obs', proximo: null, exigirPreenchido: false }
-    ];
+function configurarAtalhosTeclado() {
+    // Enter avança para o próximo campo quando usado (seja digitação ou leitor),
+    // mas não bloqueia o usuário se algum campo ficar em branco.
+    // Ctrl + Enter salva de qualquer campo.
+    const ordemCampos = ['pat', 'numero_serie', 'descricao', 'setor_origem', 'setor_destino', 'chamado', 'obs'];
 
-    sequencia.forEach(passo => {
-        const el = document.getElementById(passo.id);
+    ordemCampos.forEach((idCampo, idx) => {
+        const el = document.getElementById(idCampo);
         if (!el) return;
 
         el.addEventListener('keydown', function (e) {
-            // Ctrl + Enter salva de qualquer campo imediatamente
             if (e.key === 'Enter' && e.ctrlKey) {
                 e.preventDefault();
                 salvar();
@@ -76,19 +68,10 @@ function configurarNavegacaoLeitor() {
 
             if (e.key === 'Enter') {
                 e.preventDefault();
-                if (passo.exigirPreenchido && el.value.trim() === '') {
-                    el.focus();
-                    return;
-                }
-
-                if (passo.proximo) {
-                    const proxEl = document.getElementById(passo.proximo);
-                    if (proxEl) {
-                        proxEl.focus();
-                        if (typeof proxEl.select === 'function') {
-                            proxEl.select();
-                        }
-                    }
+                const proximoId = ordemCampos[idx + 1];
+                if (proximoId) {
+                    const proxEl = document.getElementById(proximoId);
+                    if (proxEl) proxEl.focus();
                 } else {
                     salvar();
                 }
@@ -127,7 +110,7 @@ function prepararEdicao(id) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function cancelarEdicao(focarPat = false) {
+function cancelarEdicao() {
     idEmEdicao = null;
 
     document.getElementById('pat').value = '';
@@ -150,11 +133,6 @@ function cancelarEdicao(focarPat = false) {
     document.getElementById('titulo-form').innerText = 'Cadastro de Equipamento';
     document.getElementById('btn-salvar').innerText = 'Cadastrar';
     document.getElementById('btn-cancelar').style.display = 'none';
-
-    if (focarPat) {
-        const patInput = document.getElementById('pat');
-        if (patInput) patInput.focus();
-    }
 }
 
 // READ (GET)
@@ -387,7 +365,7 @@ async function salvar() {
     });
 
     if (resp.ok) {
-        cancelarEdicao(true);
+        cancelarEdicao();
         carregar(eraNovoCadastro);
     } else {
         const resultado = await resp.json();
@@ -423,11 +401,8 @@ async function apagar(id, pat) {
     carregar(false);
 }
 
-configurarNavegacaoLeitor();
-carregar(true).then(() => {
-    const patInput = document.getElementById('pat');
-    if (patInput) patInput.focus();
-});
+configurarAtalhosTeclado();
+carregar(true);
 
 async function restaurarBackup() {
     const input = document.getElementById('input-backup');

@@ -11,16 +11,58 @@ from django.core.management import call_command
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django.db import connection
 from django.db.models import Q
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from fpdf import FPDF
 from .models import Equipamento
 
+_COLUNAS_VERIFICADAS = False
+
+
+def _garantir_colunas_equipamento():
+    global _COLUNAS_VERIFICADAS
+    if _COLUNAS_VERIFICADAS:
+        return
+
+    try:
+        vendor = connection.vendor
+        with connection.cursor() as cursor:
+            if vendor == 'postgresql':
+                cursor.execute(
+                    "ALTER TABLE patrimonio_equipamento "
+                    "ADD COLUMN IF NOT EXISTS tipo_movimentacao varchar(15) NOT NULL DEFAULT 'entrada', "
+                    "ADD COLUMN IF NOT EXISTS setor_origem varchar(80) NOT NULL DEFAULT '', "
+                    "ADD COLUMN IF NOT EXISTS setor_destino varchar(80) NOT NULL DEFAULT '';"
+                )
+            elif vendor == 'sqlite':
+                cursor.execute("PRAGMA table_info(patrimonio_equipamento)")
+                colunas = {row[1] for row in cursor.fetchall()}
+                if 'tipo_movimentacao' not in colunas:
+                    cursor.execute(
+                        "ALTER TABLE patrimonio_equipamento "
+                        "ADD COLUMN tipo_movimentacao varchar(15) NOT NULL DEFAULT 'entrada'"
+                    )
+                if 'setor_origem' not in colunas:
+                    cursor.execute(
+                        "ALTER TABLE patrimonio_equipamento "
+                        "ADD COLUMN setor_origem varchar(80) NOT NULL DEFAULT ''"
+                    )
+                if 'setor_destino' not in colunas:
+                    cursor.execute(
+                        "ALTER TABLE patrimonio_equipamento "
+                        "ADD COLUMN setor_destino varchar(80) NOT NULL DEFAULT ''"
+                    )
+        _COLUNAS_VERIFICADAS = True
+    except Exception:
+        pass
+
 
 # BLOCO 2: Abre o seu index.html
 @login_required
 def pagina_teste(request):
+    _garantir_colunas_equipamento()
     return render(request, 'index.html')
 
 
@@ -56,6 +98,8 @@ def _extrair_origem_destino(origem_bruta, destino_bruto, setor_bruto=''):
 # BLOCO 3: Ler (GET) e Criar (POST)
 @login_required
 def equipamentos_api(request):
+    _garantir_colunas_equipamento()
+
     if request.method == 'GET':
         equipamentos = list(Equipamento.objects.order_by('-id').values(
             'id',
@@ -84,9 +128,9 @@ def equipamentos_api(request):
                 dados.get('setor', ''),
             )
 
-            if not pat or not descricao or not (destino or origem):
+            if not pat or not descricao:
                 return JsonResponse(
-                    {'erro': 'Preencha PAT, Descrição e o Setor de Destino.'},
+                    {'erro': 'Preencha ao menos PAT e Descrição.'},
                     status=400,
                 )
 
@@ -115,6 +159,7 @@ def equipamentos_api(request):
 # BLOCO 4: Atualizar (PUT) e Apagar (DELETE)
 @login_required
 def equipamento_detalhe(request, id):
+    _garantir_colunas_equipamento()
     item = get_object_or_404(Equipamento, id=id)
 
     if request.method == 'PUT':
@@ -190,6 +235,7 @@ def _extrair_pat_e_sn(pat_bruto):
 
 @login_required
 def exportar_backup(request):
+    _garantir_colunas_equipamento()
     equipamentos = list(Equipamento.objects.order_by('-id').values(
         'pat',
         'numero_serie',
@@ -211,6 +257,7 @@ def exportar_backup(request):
 
 @login_required
 def importar_backup(request):
+    _garantir_colunas_equipamento()
     if request.method != 'POST':
         return JsonResponse({'erro': 'Método não permitido.'}, status=405)
 
@@ -221,7 +268,6 @@ def importar_backup(request):
     nome_arquivo = arquivo.name.lower()
 
     try:
-        # CASO 1: Importação direta de CSV exportado do SONDA (movimentacoes.csv)
         if nome_arquivo.endswith('.csv'):
             conteudo = arquivo.read().decode('utf-8-sig', errors='replace')
             leitor = csv.DictReader(io.StringIO(conteudo), delimiter=';')
@@ -307,7 +353,6 @@ def importar_backup(request):
                 'mensagem': f'{len(consolidados)} equipamentos importados com sucesso do CSV ({len(linhas_ativas)} movimentações ativas)!'
             })
 
-        # CASO 2 e 3: Arquivos JSON (lista atual do sistema ou legado {"movs": [...]})
         dados = json.load(arquivo)
 
         if isinstance(dados, list):
@@ -487,6 +532,7 @@ def baixar_backup_automatico(request, nome_arquivo):
 
 @login_required
 def restaurar_backup_automatico(request, nome_arquivo):
+    _garantir_colunas_equipamento()
     if request.method != 'POST':
         return JsonResponse({'erro': 'Método não permitido.'}, status=405)
 
@@ -564,6 +610,7 @@ def _texto_pdf(valor):
 
 
 def _filtrar_equipamentos(request):
+    _garantir_colunas_equipamento()
     busca = request.GET.get('busca', '').strip()
     status = request.GET.get('status', '').strip()
     movimentacao = request.GET.get('movimentacao', '').strip()
